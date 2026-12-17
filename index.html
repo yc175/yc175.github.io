@@ -212,7 +212,7 @@ textarea:focus,#q:focus{border-color:var(--info)}
 
 @media(max-width:760px){
   .masthead{position:static}
-  h2[id]{scroll-margin-top:8px}
+  h2[id]{scroll-margin-top:calc(var(--quick-h,0px) + 8px)}
   .masthead-in,.rail{padding-left:14px;padding-right:14px}
   #wrap{flex-direction:column;align-items:stretch;padding:0 14px}
   #side,#main{width:100%;max-width:100%}
@@ -307,12 +307,19 @@ button.brand:hover{color:var(--info)}
   scroll-margin-top:calc(var(--masthead-h) + 18px)}
 .bookmark::before,.bookmark::after{content:'';flex:1;height:1px;background:var(--info);opacity:.35}
 .bookmark span{flex:none;padding:3px 10px;border:1px solid var(--info);border-radius:999px;background:var(--info-tint)}
-@media(max-width:760px){.bookmark{scroll-margin-top:10px}}
+@media(max-width:760px){.bookmark{scroll-margin-top:calc(var(--quick-h,0px) + 10px)}}
 /* 词典/重点清单顶部的吸顶返回条：滚到哪儿都看得到「返回学习」 */
 .backbar{position:sticky;top:var(--masthead-h);z-index:10;display:flex;align-items:center;gap:10px;
   margin:0 0 16px;padding:10px 0;background:var(--ground);border-bottom:1px solid var(--rule)}
 .backbar .hint{font-size:13px;line-height:1.5;color:var(--ink-3)}
 @media(max-width:760px){.backbar{top:0}}
+/* 手机端快捷功能条：滚过报头后吸顶，读到正文深处也能直接点术语词典 */
+.quickbar{position:fixed;left:0;right:0;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:6px;
+  padding:6px 10px;background:var(--ground);border-bottom:1px solid var(--rule);box-shadow:0 6px 18px rgba(0,0,0,.16);
+  transform:translateY(-110%);visibility:hidden;transition:transform .2s ease,visibility 0s linear .2s}
+.quickbar.on{transform:translateY(0);visibility:visible;transition:transform .2s ease,visibility 0s}
+.quickbar .btn{font-size:13px;padding:7px 9px}
+@media(min-width:761px){.quickbar{display:none}}
 /* 云同步面板 */
 .syncstat{margin:12px 0 18px;padding:10px 14px;border:1px solid var(--rule);border-radius:4px;background:var(--surface);font-size:14px;line-height:1.6;color:var(--ink-2)}
 .syncstat.ok{display:flex;gap:8px;align-items:flex-start;border-color:var(--ok);background:var(--ok-tint);color:var(--ok)}
@@ -353,6 +360,7 @@ button.brand:hover{color:var(--info)}
     <div id="cells" class="cells"></div>
   </div>
 </header>
+<div class="quickbar" id="quickbar" role="toolbar" aria-label="快捷功能"></div>
 <div id="wrap"><div id="side"></div><div id="main"></div></div>
 <div class="hlt" id="hlt" role="toolbar" aria-label="重点高亮">
   <button type="button" class="sw c1" data-c="1" title="重点" aria-label="重点"></button>
@@ -535,6 +543,10 @@ function applyTheme(t) {
   b.innerHTML = ico(ic) + '<span>' + label + '</span>';
   b.setAttribute('title', '主题：' + label + '（' + why + '，现在是' + now + '）。点击依次切换：自动 → 日间 → 夜间');
   b.setAttribute('aria-label', '主题：' + label + '，现在是' + now + '。点击切换');
+  document.querySelectorAll('.qb-theme').forEach(x => {
+    x.innerHTML = b.innerHTML; x.title = b.title;
+    const al = b.getAttribute('aria-label'); if (al) x.setAttribute('aria-label', al);
+  });
 }
 function toggleTheme() {
   const order = ['auto', 'light', 'dark'];
@@ -830,8 +842,10 @@ function note(pid, v) { S.note[pid] = v; touch('note:' + pid); save(); }
 // ---------- 阅读位置：回到上次读到的地方 ----------
 // 视线起点：桌面端报头吸顶，正文从报头下面开始算；手机端报头不吸顶，从视口顶端算
 function readLine() {
-  const mh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--masthead-h')) || 0;
-  return window.innerWidth > 760 ? mh + 2 : 2;
+  const cs = getComputedStyle(document.documentElement);
+  const mh = parseFloat(cs.getPropertyValue('--masthead-h')) || 0;
+  if (window.innerWidth > 760) return mh + 2;
+  return (parseFloat(cs.getPropertyValue('--quick-h')) || 0) + 2;
 }
 function markIdx() {
   const col = document.querySelector('#main .col');
@@ -864,7 +878,12 @@ function placeMark() {
 function restoreMark() {
   const bm = document.querySelector('#main .bookmark');
   if (!bm) { toTop(); return; }
+  if (window.innerWidth <= 760) {
+    const bar = $('quickbar');
+    if (bar) document.documentElement.style.setProperty('--quick-h', bar.offsetHeight + 'px');
+  }
   bm.scrollIntoView({ block: 'start' });
+  quickOnScroll();
 }
 let markT = 0;
 
@@ -957,6 +976,43 @@ function moreToggle(e) {
   const on = m.classList.toggle('open');
   e.currentTarget.setAttribute('aria-expanded', on ? 'true' : 'false');
 }
+
+// ---------- 手机端快捷功能条：滚过报头后吸顶，不用滑回顶部就能点术语词典 ----------
+let quickState = false, quickT = 0;
+function quickBuild() {
+  const bar = $('quickbar'), src = document.querySelector('.masthead-in');
+  if (!bar || !src) return;
+  bar.textContent = '';
+  const picks = [];
+  src.querySelectorAll('.tbtn').forEach(n => { if (n.id !== 'course') picks.push(n); });
+  const th = $('themeBtn'); if (th) picks.push(th);
+  picks.forEach(n => {
+    let c;
+    if (n.id === 'themeBtn') {
+      c = document.createElement('button');
+      c.type = 'button'; c.className = 'btn tbtn qb-theme';
+      c.setAttribute('onclick', 'toggleTheme()');
+      c.innerHTML = n.innerHTML;
+      if (n.title) c.title = n.title;
+      const al = n.getAttribute('aria-label'); if (al) c.setAttribute('aria-label', al);
+    } else {
+      c = n.cloneNode(true);
+      c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    }
+    bar.appendChild(c);
+  });
+}
+function updQuick() {
+  const bar = $('quickbar'); if (!bar) return;
+  const m = document.querySelector('.masthead');
+  const y = m ? m.getBoundingClientRect().bottom : 0;
+  const on = window.innerWidth <= 760 && view === 'point' && y < -24;
+  if (on === quickState) return;
+  quickState = on;
+  bar.classList.toggle('on', on);
+  document.documentElement.style.setProperty('--quick-h', on ? bar.offsetHeight + 'px' : '0px');
+}
+function quickOnScroll() { if (quickT) return; quickT = setTimeout(() => { quickT = 0; updQuick(); }, 60); }
 
 // ---------- 重点高亮（数据层 + 贴回） ----------
 const HL_BLOCKS = '#main .col p, #main .col li, #main .col div.f, #main .col h3, #main .col div.exp, #main .col div.term-h, #main .col div.q > b';
@@ -1307,6 +1363,7 @@ function syncDisconnect() {
 }
 
 document.querySelectorAll('[data-ico]').forEach(el => el.insertAdjacentHTML('afterbegin', ico(el.dataset.ico)));
+quickBuild();
 applyTheme(resolveTheme());
 setInterval(syncTheme, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncTheme(); });
@@ -1385,17 +1442,21 @@ $('hlt').addEventListener('click', e => {
 window.addEventListener('scroll', hlHide, { passive: true });
 window.addEventListener('scroll', () => { clearTimeout(markT); markT = setTimeout(saveMark, 350); }, { passive: true });
 window.addEventListener('resize', measure);
+window.addEventListener('scroll', quickOnScroll, { passive: true });
+window.addEventListener('resize', quickOnScroll);
 document.addEventListener('click', e => {
-  const m = document.querySelector('.more.open');
-  if (!m || (e.target.closest && e.target.closest('.more > button'))) return;
-  m.classList.remove('open');
-  const b = m.querySelector('button'); if (b) b.setAttribute('aria-expanded', 'false');
+  if (e.target.closest && e.target.closest('.more > button')) return;
+  document.querySelectorAll('.more.open').forEach(m => {
+    m.classList.remove('open');
+    const b = m.querySelector('button'); if (b) b.setAttribute('aria-expanded', 'false');
+  });
 });
 // 第一次打开（本次会话）先显示个人主页；地址带 #study 时直接进学习区
 try {
   if (!/#study/.test(location.hash) && !sessionStorage.getItem('home.seen')) { view = 'home'; sessionStorage.setItem('home.seen', '1'); }
 } catch (e) { view = 'home'; }
 document.title = ME.name + ' · 个人网站';
+{ const _r = render; render = function () { _r.apply(this, arguments); updQuick(); }; }
 render();
 if (view === 'point' && cur) restoreMark();
 // 已连接云端：打开页面先拉云端再合并；云端的阅读位置更新就跳过去
