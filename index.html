@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>地狱の皮卡丘 · 个人网站</title>
+<meta name="description" content="地狱の皮卡丘的个人网站：智能测控工程专业大一学生的论文学习笔记。">
+<script>
+(function () {
+  var mode = 'auto', t;
+  try { var s = JSON.parse(localStorage.getItem('study.v1') || '{}'); mode = s.themeMode || s.theme || 'auto'; } catch (e) {}
+  if (mode === 'light' || mode === 'dark') { t = mode; }
+  else {
+    // 自动档：只按时间段判定，19:00–6:00 用夜间，其余用日间（不跟随系统外观）
+    var h = new Date().getHours();
+    t = (h >= 19 || h < 6) ? 'dark' : 'light';
+  }
+  document.documentElement.dataset.theme = t;
+})();
+</script>
+<style>
+:root{
+  --ground:#F4F6F8; --surface:#FFFFFF;
+  --ink:#15202B; --ink-2:#44566B; --ink-3:#5B6E82;
+  --rule:#D5DCE4; --rule-2:#E4E9EF;
+  --info:#1B5E9B; --info-tint:#E7EFF7; --info-fill:#1B5E9B; --info-fill-2:#164D80; --on-fill:#FFFFFF;
+  --energy:#9E5606; --energy-fill:#C77A16;
+  --ok:#1E7A3C; --ok-tint:#E6F4EA; --on-ok:#FFFFFF;
+  --no:#B3261E; --no-tint:#FBEAE8; --on-no:#FFFFFF;
+  --warn:#8A6100; --warn-tint:#FBF1D9;
+  --sel:#CFE2F3;
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;
+  --sans:"Noto Sans SC","Microsoft YaHei UI","Microsoft YaHei","DengXian",system-ui,sans-serif;
+  --mono:"Cascadia Mono",Consolas,"JetBrains Mono","Courier New",monospace;
+  --masthead-h:96px;
+}
+:root[data-theme="dark"]{
+  --ground:#0E141B; --surface:#161F29;
+  --ink:#E7EDF4; --ink-2:#A9B8C8; --ink-3:#8496A8;
+  --rule:#263341; --rule-2:#1E2A36;
+  --info:#7FB4E8; --info-tint:#152536; --info-fill:#2A6FB0; --info-fill-2:#3580C4; --on-fill:#FFFFFF;
+  --energy:#E0A54B; --energy-fill:#E0A54B;
+  --ok:#6BCB8A; --ok-tint:#12261A; --on-ok:#0E141B;
+  --no:#F08A80; --no-tint:#2B1614; --on-no:#0E141B;
+  --warn:#E0B85B; --warn-tint:#2A2413;
+  --sel:#24405C;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.75 var(--sans);
+  -webkit-font-smoothing:antialiased;transition:background-color .2s ease,color .2s ease}
+::selection{background:var(--sel);color:var(--ink)}
+*{scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--rule);border-radius:5px;border:2px solid var(--ground)}
+:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+a{color:var(--info);text-underline-offset:3px}
+h1,h2,h3{font-family:var(--serif);font-weight:600;color:var(--ink)}
+h1{font-size:26px;line-height:1.35;margin:0 0 8px;letter-spacing:.01em}
+h2{font-size:18px;line-height:1.5;margin:36px 0 12px;padding-top:14px;border-top:1px solid var(--rule-2)}
+h2[id]{scroll-margin-top:calc(var(--masthead-h) + 18px)}
+h2 .n{font:400 13px/1 var(--mono);color:var(--ink-3);margin-left:8px}
+h3{font-size:16px;line-height:1.5;margin:22px 0 8px}
+p{margin:10px 0}
+ul{margin:10px 0;padding-left:1.5em}
+li{margin:5px 0}
+b{font-weight:600}
+small{color:var(--ink-3)}
+
+/* 报头：标题行 + 进度条 */
+.masthead{position:sticky;top:0;z-index:20;background:var(--ground);border-bottom:1px solid var(--rule)}
+.masthead-in{max-width:1240px;margin:0 auto;padding:9px 20px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.brand{font:600 17px/1.4 var(--serif);letter-spacing:.04em;margin-right:4px}
+.sp{flex:1 1 auto}
+#course{font:inherit;font-size:13.5px;padding:6px 8px;border:1px solid var(--rule);border-radius:4px;
+  background:var(--surface);color:var(--ink);max-width:100%}
+.rail{max-width:1240px;margin:0 auto;padding:8px 20px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.count{font:13px/1.4 var(--mono);color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cells{display:flex;flex-wrap:wrap;gap:3px}
+.grp{display:flex;gap:3px}
+.grp + .grp{margin-left:7px}
+.cell{display:inline-block;width:15px;height:15px;border:1px solid var(--rule);border-radius:2px;background:transparent;padding:0}
+.cell.done{background:var(--energy-fill);border-color:var(--energy-fill)}
+.cell.cur{background:var(--info-tint);border-color:var(--info)}
+button.cell{cursor:pointer;transition:border-color .12s ease}
+button.cell:hover{border-color:var(--info)}
+
+/* 按钮与图标 */
+.btn{font:inherit;font-size:13.5px;line-height:1.2;display:inline-flex;align-items:center;gap:6px;padding:7px 11px;
+  border:1px solid var(--rule);border-radius:4px;background:var(--surface);color:var(--ink-2);cursor:pointer;
+  transition:border-color .12s ease,color .12s ease,background-color .12s ease}
+.btn:hover{border-color:var(--info);color:var(--info)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:disabled:hover{border-color:var(--rule);color:var(--ink-2)}
+.btn.primary{background:var(--info-fill);border-color:var(--info-fill);color:var(--on-fill)}
+.btn.primary:hover{background:var(--info-fill-2);border-color:var(--info-fill-2);color:var(--on-fill)}
+.ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.skip{position:absolute;left:-9999px;top:8px;z-index:50;background:var(--surface);color:var(--ink);
+  padding:8px 12px;border:1px solid var(--info);border-radius:4px}
+.skip:focus{left:12px}
+
+/* 版面：左侧目录页 + 右侧阅读栏 */
+#wrap{display:flex;align-items:flex-start;max-width:1240px;margin:0 auto;padding:0 20px}
+#side{width:300px;flex:none;position:sticky;top:var(--masthead-h);max-height:calc(100vh - var(--masthead-h));
+  overflow:auto;padding:20px 18px 24px 0;border-right:1px solid var(--rule)}
+#main{flex:1;min-width:0;min-height:60vh;padding:26px 0 64px 36px}
+.col{max-width:680px}
+
+/* 目录 */
+.toc>summary{display:none}
+.toc-h{font:600 12px/1.4 var(--sans);letter-spacing:.1em;color:var(--ink-3);margin:0 0 4px}
+.st{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:20px 0 6px;
+  font:600 13px/1.5 var(--serif);color:var(--ink-2)}
+.st .n{flex:none;font:400 12px/1 var(--mono);color:var(--ink-3);font-variant-numeric:tabular-nums}
+.pi{display:flex;align-items:flex-start;gap:8px;padding:6px 8px;margin:0 -8px;border-radius:4px;cursor:pointer;
+  font-size:14px;line-height:1.55;color:var(--ink-2);transition:background-color .12s ease,color .12s ease}
+.pi:hover{background:var(--surface);color:var(--ink)}
+.pi.on{background:var(--info-tint);color:var(--info);font-weight:600}
+.pi .mk{margin-top:3px;color:var(--rule)}
+.pi.done .mk{color:var(--energy)}
+.pi.on .mk{color:var(--info)}
+
+/* 正文排版 */
+.meta{margin:0 0 4px;font-size:13.5px;line-height:1.6;color:var(--ink-3)}
+.struct{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-size:13.5px}
+.struct a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule);padding-bottom:1px}
+.struct a:hover{color:var(--info);border-color:var(--info)}
+.f{background:var(--surface);border:1px solid var(--rule-2);border-radius:4px;padding:12px 14px;margin:12px 0;
+  font:14px/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+
+/* 前置知识卡 */
+details.pre{background:var(--surface);border:1px solid var(--rule-2);border-radius:4px;margin:12px 0}
+details.pre>summary{list-style:none;cursor:pointer;display:flex;align-items:flex-start;gap:8px;padding:11px 14px;
+  font:600 15px/1.6 var(--serif);color:var(--ink)}
+details.pre>summary::-webkit-details-marker{display:none}
+details.pre>summary .ico{margin-top:5px;color:var(--ink-3);transition:transform .12s ease}
+details.pre[open]>summary .ico{transform:rotate(90deg)}
+.prebody{padding:0 14px 13px}
+.prebody p{margin:8px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;line-height:1.4;color:var(--ink-2);
+  background:var(--ground);border:1px solid var(--rule-2);border-radius:3px;padding:4px 8px}
+.chip .ico{width:14px;height:14px}
+
+/* 术语：定义列表 */
+.term{padding:14px 0;border-top:1px solid var(--rule-2)}
+.term:first-of-type{border-top:0;padding-top:6px}
+.term-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:4px}
+.term-h b{font:600 16px/1.5 var(--serif);color:var(--ink)}
+.term-h .en{font:13px/1.4 var(--mono);color:var(--ink-3)}
+.term p{margin:7px 0}
+.cite{display:flex;align-items:baseline;gap:6px;margin:8px 0 0;font:13px/1.6 var(--mono);color:var(--ink-3)}
+.cite .ico{width:14px;height:14px;transform:translateY(2px)}
+.pit{display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;padding:9px 11px;background:var(--warn-tint);
+  border:1px solid var(--rule-2);border-radius:4px;font-size:14px;line-height:1.65;color:var(--ink)}
+.pit .ico{margin-top:3px;color:var(--warn)}
+
+/* 自测 */
+.q{background:var(--surface);border:1px solid var(--rule-2);border-radius:4px;padding:14px 16px;margin:14px 0}
+.q>b{display:block;font-size:15px;line-height:1.65;margin-bottom:10px}
+.o{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;margin:7px 0;padding:9px 12px;
+  font:inherit;font-size:14.5px;line-height:1.6;color:var(--ink);background:var(--surface);
+  border:1px solid var(--rule);border-radius:4px;cursor:pointer;
+  transition:border-color .12s ease,background-color .12s ease}
+.o:hover{border-color:var(--info);background:var(--info-tint)}
+.o .k{flex:none;width:20px;height:20px;margin-top:1px;border:1px solid var(--rule);border-radius:3px;
+  font:600 12px/18px var(--mono);text-align:center;color:var(--ink-3)}
+.o .mk{display:none;margin-left:auto}
+.o.ok{border-color:var(--ok);background:var(--ok-tint)}
+.o.ok .k{background:var(--ok);border-color:var(--ok);color:var(--on-ok)}
+.o.ok .mk{display:block;color:var(--ok)}
+.o.no{border-color:var(--no);background:var(--no-tint)}
+.o.no .k{background:var(--no);border-color:var(--no);color:var(--on-no)}
+.o.no .mk{display:block;color:var(--no)}
+.exp{margin-top:10px;padding:10px 12px;background:var(--ground);border:1px solid var(--rule-2);border-radius:4px;
+  font-size:14px;line-height:1.7;color:var(--ink-2)}
+.exp b{color:var(--ink)}
+
+/* 笔记、输入、翻页 */
+textarea,#q{width:100%;font:inherit;font-size:14.5px;line-height:1.7;padding:10px 12px;
+  border:1px solid var(--rule);border-radius:4px;background:var(--surface);color:var(--ink);resize:vertical}
+textarea{min-height:112px}
+textarea:focus,#q:focus{border-color:var(--info)}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:38px;padding-top:18px;
+  border-top:1px solid var(--rule-2)}
+.nav .nt{max-width:20em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.75}
+
+/* 封面 */
+.cover h1{font-size:30px;line-height:1.3}
+.lede{font-size:16px;line-height:1.8;color:var(--ink-2);margin:10px 0 24px}
+.fig{margin:0;padding:18px 16px 14px;background:var(--surface);border:1px solid var(--rule-2);border-radius:4px}
+.fig svg{display:block;width:100%;height:auto;max-width:520px;margin:0 auto;color:var(--ink-3)}
+.fig figcaption{margin-top:10px;font-size:13px;line-height:1.6;color:var(--ink-3);text-align:center}
+.fig .t{fill:var(--ink-2);font:13px var(--sans)}
+.fig .s{fill:var(--ink-3);font:11.5px var(--sans)}
+.fig .i{fill:var(--info)}
+.fig .e{fill:var(--energy)}
+.fig .ai{stroke:var(--info)}
+.fig .ae{stroke:var(--energy)}
+.map .row{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--rule-2)}
+.map .row:first-of-type{border-top:0}
+.map .nm{flex:1;min-width:0;font-size:14px;line-height:1.5;color:var(--ink-2)}
+.map .n{flex:none;width:44px;text-align:right;font:12.5px/1 var(--mono);color:var(--ink-3);font-variant-numeric:tabular-nums}
+.how{margin-top:30px;padding:18px 20px;background:var(--surface);border:1px solid var(--rule-2);border-radius:4px}
+.how h2{margin-top:0;padding-top:0;border-top:0}
+.how p{margin:9px 0}
+.empty{margin:18px 0;padding:16px;background:var(--surface);border:1px dashed var(--rule);border-radius:4px;
+  color:var(--ink-2);font-size:14px}
+
+@media(max-width:760px){
+  .masthead{position:static}
+  h2[id]{scroll-margin-top:8px}
+  .masthead-in,.rail{padding-left:14px;padding-right:14px}
+  #wrap{flex-direction:column;align-items:stretch;padding:0 14px}
+  #side,#main{width:100%;max-width:100%}
+  #side{width:100%;position:static;max-height:none;overflow:visible;border-right:0;
+    border-bottom:1px solid var(--rule);padding:12px 0 14px}
+  #main{padding:20px 0 48px}
+  .toc-h{display:none}
+  .toc>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;
+    padding:10px 12px;border:1px solid var(--rule);border-radius:4px;background:var(--surface);
+    font:600 14px/1.4 var(--sans);color:var(--ink)}
+  .toc>summary::-webkit-details-marker{display:none}
+  .toc[open]>summary{margin-bottom:8px}
+  .toc[open]>summary .ico{transform:rotate(90deg)}
+  .cover h1{font-size:24px}
+  .nav .nt{display:none}
+}
+/* 重点高亮：4 种语义色，日夜两套底色 */
+:root{--hl1:#FFE58A;--hl2:#BFE8C8;--hl3:#FFC9D4;--hl4:#BFDDF7}
+:root[data-theme="dark"]{--hl1:rgba(255,214,102,.34);--hl2:rgba(120,220,150,.28);--hl3:rgba(255,150,170,.30);--hl4:rgba(120,180,255,.30)}
+mark.hl{background:var(--hl1);color:inherit;border-radius:2px;padding:0 1px;cursor:pointer}
+mark.hl.c2{background:var(--hl2)}
+mark.hl.c3{background:var(--hl3)}
+mark.hl.c4{background:var(--hl4)}
+/* 重点高亮工具条 */
+.hlt{position:fixed;left:0;top:0;z-index:60;display:none;align-items:center;gap:8px;padding:7px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--rule);box-shadow:0 8px 28px rgba(0,0,0,.18)}
+.hlt.on{display:flex}
+.sw{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--hl1);border:1px solid rgba(0,0,0,.18);vertical-align:-2px}
+.sw.c2{background:var(--hl2)}
+.sw.c3{background:var(--hl3)}
+.sw.c4{background:var(--hl4)}
+.hlt .sw{width:24px;height:24px;padding:0;cursor:pointer;border:2px solid transparent}
+.hlt .sw:hover{border-color:var(--ink-3)}
+.hlt .x{width:24px;height:24px;padding:0;border:0;border-radius:50%;background:var(--no-tint);color:var(--no);cursor:pointer;font:600 15px/1 var(--sans)}
+.hlt .x[hidden]{display:none}
+/* 重点清单 */
+.mtools{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 22px}
+.mh{display:flex;align-items:baseline;gap:8px;margin:26px 0 10px;font-size:15px;line-height:1.6}
+.mh .n{flex:none;font:12.5px/1 var(--mono);color:var(--ink-3)}
+.mi{display:flex;align-items:flex-start;gap:10px;margin:0 0 8px;padding:10px 12px;background:var(--surface);border:1px solid var(--rule);border-radius:4px}
+.mi .sw{flex:none;margin-top:5px}
+.mi .mt{flex:1;min-width:0;font-size:14.5px;line-height:1.75;color:var(--ink)}
+.mi .btn{flex:none;margin-top:1px}
+mark.hl.flash{animation:hlflash 1.4s ease-out}
+@keyframes hlflash{0%{box-shadow:0 0 0 0 var(--info);outline:2px solid var(--info)}100%{box-shadow:0 0 0 10px transparent;outline:2px solid transparent}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}mark.hl.flash{animation:none!important;outline:2px solid var(--info)}}
+/* 个人主页 */
+body[data-view="home"] #side,body[data-view="home"] .rail{display:none}
+body[data-view="home"] #main{padding-left:0}
+body[data-view="home"] .tbtn{display:none}
+button.brand{background:none;border:0;padding:0;color:inherit;cursor:pointer;text-align:left}
+button.brand:hover{color:var(--info)}
+.home{max-width:760px;margin:0 auto}
+.me{display:flex;align-items:center;gap:18px;margin:4px 0 2px}
+.me .avatar{flex:none;width:62px;height:62px;border-radius:50%;background:var(--info-tint);border:1px solid var(--rule);
+  display:flex;align-items:center;justify-content:center;font:600 26px/1 var(--serif);color:var(--info)}
+.me h1{margin:0}
+.me-links{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.cards{display:grid;gap:12px;margin:16px 0 0}
+.card{display:block;padding:16px 18px;background:var(--surface);border:1px solid var(--rule-2);border-radius:4px;
+  text-decoration:none;color:inherit;cursor:pointer}
+.card:hover{border-color:var(--info)}
+.card b{display:block;font:600 16px/1.5 var(--serif);margin-bottom:4px}
+.card span{display:block;font-size:14px;line-height:1.75;color:var(--ink-2)}
+.card .go{margin-top:8px;font-size:13.5px;color:var(--info)}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="masthead">
+  <div class="masthead-in">
+    <button class="brand" type="button" onclick="home()" title="个人主页" aria-label="回到个人主页">地狱の皮卡丘</button>
+    <select id="course" class="tbtn" onchange="pick(this.value)" aria-label="选择课程"></select>
+    <span class="sp"></span>
+    <button class="btn tbtn" type="button" data-ico="book" onclick="dict()">术语词典</button>
+    <button class="btn tbtn" type="button" data-ico="star" onclick="marks()">重点清单</button>
+    <button class="btn tbtn" type="button" data-ico="down" onclick="exp()">导出存档</button>
+    <button class="btn tbtn" type="button" data-ico="up" onclick="document.getElementById('imp').click()">导入存档</button>
+    <button class="btn tbtn" type="button" data-ico="plus" onclick="document.getElementById('impc').click()">导入课程</button>
+    <button class="btn" type="button" id="themeBtn" onclick="toggleTheme()"></button>
+    <input type="file" id="imp" accept=".json" hidden onchange="imp(event)">
+    <input type="file" id="impc" accept=".js" hidden onchange="impCourse(event)">
+  </div>
+  <div class="rail" aria-label="学习进度">
+    <span id="prog" class="count"></span>
+    <div id="cells" class="cells"></div>
+  </div>
+</header>
+<div id="wrap"><div id="side"></div><div id="main"></div></div>
+<div class="hlt" id="hlt" role="toolbar" aria-label="重点高亮">
+  <button type="button" class="sw c1" data-c="1" title="重点" aria-label="重点"></button>
+  <button type="button" class="sw c2" data-c="2" title="已懂" aria-label="已懂"></button>
+  <button type="button" class="sw c3" data-c="3" title="疑问" aria-label="疑问"></button>
+  <button type="button" class="sw c4" data-c="4" title="公式/结论" aria-label="公式/结论"></button>
+  <button type="button" class="x" id="hltx" title="取消高亮" aria-label="取消高亮" hidden>&times;</button>
+</div>
+
+<script>
+window.COURSES = window.COURSES || [];
+// 同 id 的课程合并：阶段按标题合并，知识点按 id 去重，返回本次新增的知识点数量
+window.addCourse = function (c) {
+  const e = window.COURSES.find(x => x.id === c.id);
+  window.LAST_CID = c.id; window.LAST_ADDED = 0;
+  if (!e) { window.COURSES.push(c); window.LAST_ADDED = c.stages.reduce((n, s) => n + s.points.length, 0); return; }
+  const have = new Set(e.stages.flatMap(s => s.points.map(p => p.id)));
+  c.stages.forEach(s => {
+    const pts = s.points.filter(p => !have.has(p.id));
+    if (!pts.length) return;
+    pts.forEach(p => have.add(p.id));
+    const t = e.stages.find(x => x.title === s.title);
+    if (t) t.points.push(...pts); else e.stages.push({ title: s.title, points: pts });
+    window.LAST_ADDED += pts.length;
+  });
+};
+</script>
+<script src="data/wpt-1.js"></script>
+<script src="data/wpt-2.js"></script>
+<script src="data/wpt-3.js"></script>
+<script src="data/wpt-4.js"></script>
+<script>
+const KEY = 'study.v1';
+const S = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })();
+S.done = S.done || {}; S.note = S.note || {}; S.ans = S.ans || {}; S.src = S.src || [];
+S.hl = S.hl || {};
+// 主题档位：auto（按时间段自动切换）/ light / dark；旧存档只有 theme，按当时的手动选择迁移
+S.themeMode = S.themeMode || S.theme || 'auto';
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { alert('存档失败：浏览器可能禁用了本地存储，请用“导出存档”手动保存。'); } };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const para = s => String(s).split('\n').map(x => `<p>${esc(x)}</p>`).join('');
+S.src.forEach(src => { try { new Function(src)(); } catch (e) { console.warn(e); } });
+// 同一个课程 id 只保留一份：知识点按 id 去重，保留内容更完整的那一版
+// （旧存档里如果存过老数据文件，重新执行后会产生重复课程，这里兜底合并）
+(function () {
+  const groups = new Map();
+  COURSES.forEach(c => { if (!groups.has(c.id)) groups.set(c.id, []); groups.get(c.id).push(c); });
+  if (groups.size === COURSES.length) return;
+  const rich = x => (x.body ? x.body.length : 0) + (x.prereq ? x.prereq.length * 5 : 0)
+    + (x.terms ? x.terms.length * 5 : 0) + (x.quiz ? x.quiz.length : 0);
+  const merged = [];
+  groups.forEach((list, id) => {
+    const out = { id: id, title: list[0].title, stages: [] };
+    const have = new Map();
+    list.forEach(c => c.stages.forEach(s => s.points.forEach(p => {
+      const old = have.get(p.id);
+      if (!old || rich(p) > rich(old.p)) have.set(p.id, { p: p, st: s.title });
+    })));
+    list.forEach(c => c.stages.forEach(s => {
+      if (!out.stages.some(x => x.title === s.title)) out.stages.push({ title: s.title, points: [] });
+    }));
+    have.forEach(v => out.stages.find(x => x.title === v.st).points.push(v.p));
+    merged.push(out);
+  });
+  COURSES.length = 0; merged.forEach(c => COURSES.push(c));
+})();
+
+// 自绘图标：统一 16×16、线宽 1.6、圆头圆角
+const ICONS = {
+  check: '<path d="M3.5 8.5l3 3 6-6.5"/>',
+  cross: '<path d="M4.5 4.5l7 7m0-7-7 7"/>',
+  chevron: '<path d="M6 4l4 4-4 4"/>',
+  ring: '<circle cx="8" cy="8" r="4.2"/>',
+  dot: '<circle cx="8" cy="8" r="3.4" fill="currentColor" stroke="none"/>',
+  book: '<path d="M8 5.4C6.8 4.5 5.3 4.1 3 4.1v8c2.3 0 3.8.4 5 1.3 1.2-.9 2.7-1.3 5-1.3v-8c-2.3 0-3.8.4-5 1.3z"/><path d="M8 5.4v8"/>',
+  down: '<path d="M8 3v7.6m0 0 3-3m-3 3-3-3M3.6 13.2h8.8"/>',
+  up: '<path d="M8 10.6V3m0 0 3 3M8 3 5 6M3.6 13.2h8.8"/>',
+  plus: '<path d="M8 3.6v8.8M3.6 8h8.8"/>',
+  sun: '<circle cx="8" cy="8" r="2.9"/><path d="M8 1.9v1.5M8 12.6v1.5M1.9 8h1.5M12.6 8h1.5M3.7 3.7l1.1 1.1M11.2 11.2l1.1 1.1M3.7 12.3l1.1-1.1M11.2 4.8l1.1-1.1"/>',
+  moon: '<path d="M12.6 9.7A4.8 4.8 0 0 1 6.3 3.4a4.8 4.8 0 1 0 6.3 6.3z"/>',
+  auto: '<circle cx="8" cy="8" r="5.2"/><path d="M8 2.8v10.4"/><path d="M8 2.8a5.2 5.2 0 0 1 0 10.4z" fill="currentColor" stroke="none"/>',
+  alert: '<path d="M8 3.2 13.8 13H2.2z"/><path d="M8 6.6v3.1M8 11.3v.2"/>',
+  left: '<path d="M12.4 8h-9m0 0L7 4.5M3.4 8 7 11.5"/>',
+  right: '<path d="M3.6 8h9m0 0L9 4.5M12.6 8 9 11.5"/>'
+  , star: '<path d="M8 2.6l1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.2l-3.4 1.9.7-3.8L2.5 6.6l3.8-.5z"/>'
+};
+const ico = (n, cls) => `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${ICONS[n] || ''}</svg>`;
+
+const FIG = `<figure class="fig">
+<svg viewBox="0 0 400 150" role="img" aria-label="示意图：发射端发出射频信号，接收端把同一份信号分成信息与能量两路">
+  <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="51" width="86" height="48" rx="4"/>
+    <rect x="176" y="27" width="92" height="96" rx="4"/>
+    <path d="M104 63a13 13 0 0 1 0 24"/>
+    <path d="M118 57a19 19 0 0 1 0 36"/>
+    <path d="M132 51a25 25 0 0 1 0 48"/>
+    <path d="M146 45a31 31 0 0 1 0 60"/>
+    <path class="ai" d="M268 51h62m-7-5 7 5-7 5"/>
+    <path class="ae" d="M268 99h62m-7-5 7 5-7 5"/>
+  </g>
+  <text class="t" x="47" y="80" text-anchor="middle">发射端</text>
+  <text class="t" x="222" y="80" text-anchor="middle">接收端</text>
+  <text class="s" x="125" y="130" text-anchor="middle">射频信号（同一份）</text>
+  <text class="t i" x="338" y="55">信息</text>
+  <text class="s" x="338" y="71">解调成比特</text>
+  <text class="t e" x="338" y="103">能量</text>
+  <text class="s" x="338" y="119">整流成电能</text>
+</svg>
+<figcaption>论文的核心机制：同一份射频信号，既能被读成信息，也能被当成电用。</figcaption>
+</figure>`;
+
+// 个人主页：改这里就能改首页内容
+const ME = {
+  name: '地狱の皮卡丘',
+  line: 'Soochow University · 智能测控工程 · 大一',
+  bio: '正在从零开始学无线通信与信号处理，把导师给的博士论文拆成能自学的知识点。',
+  about: [
+    '专业：智能测控工程，大一',
+    '正在读：顾琪《基于无线能量传输的通信系统优化设计》（北京交通大学博士学位论文，2020）',
+    '正在补：高等数学、线性代数、概率论、电路、信号与系统',
+    '这个网站：把我自己的学习笔记整理成随时能翻的知识点'
+  ],
+  links: [],
+  foot: ''
+};
+function home() { view = 'home'; render(); toTop(); }
+function enterStudy() { view = 'point'; cur = null; render(); toTop(); }
+function homeHTML(list, done, last) {
+  const links = (ME.links || []).map(l => `<a class="btn" href="${esc(l.href)}"${/^https?:/.test(l.href) ? ' target="_blank" rel="noopener"' : ''}>${esc(l.label)}</a>`).join('');
+  const about = (ME.about || []).map(x => `<li>${esc(x)}</li>`).join('');
+  return `<div class="me"><div class="avatar" aria-hidden="true">${esc(Array.from(ME.name)[0] || '')}</div>`
+    + `<div><h1>${esc(ME.name)}</h1><p class="meta">${esc(ME.line)}</p></div></div>`
+    + `<p class="lede">${esc(ME.bio)}</p>`
+    + (links ? `<div class="me-links">${links}</div>` : '')
+    + `<h2>这个网站里有什么</h2><div class="cards">`
+    + `<a class="card" href="#study" onclick="event.preventDefault();enterStudy()"><b>论文学习</b>`
+    + `<span>把导师给的博士论文《基于无线能量传输的通信系统优化设计》拆成 ${list.length} 节可以自学的知识点：每一节都告诉你先补什么、再看什么、名词怎么理解、学完怎么算学会。</span>`
+    + `<span class="go">已掌握 ${done} / ${list.length} 节 · 进入学习 →</span></a>`
+    + `<a class="card" href="#dict" onclick="event.preventDefault();dict()"><b>术语词典</b><span>全课程出现的专业名词，中文名、英文名、解释里的任意词都能搜。</span><span class="go">打开 →</span></a>`
+    + `<a class="card" href="#marks" onclick="event.preventDefault();marks()"><b>重点清单</b><span>把正文里划过的重点集中起来，可以一键复制成笔记。</span><span class="go">打开 →</span></a>`
+    + `</div>`
+    + (last ? `<p class="meta">上次学到「${esc(last[0].title)}」· <a href="#study" onclick="event.preventDefault();show('${esc(last[0].id)}')">继续</a></p>` : '')
+    + `<h2>关于我</h2><ul>${about}</ul>`
+    + (ME.foot ? `<p class="meta">${esc(ME.foot)}</p>` : '');
+}
+let cur = S.last || null, view = 'point', gq = '';
+const $ = id => document.getElementById(id);
+const course = () => COURSES.find(c => c.id === S.cid) || COURSES[0];
+const flat = c => c.stages.flatMap(s => s.points.map(p => [p, s.title]));
+const all = () => flat(course());
+const stages = list => {
+  const out = [];
+  list.forEach(([p, st]) => { const g = out[out.length - 1]; if (g && g.title === st) g.points.push(p); else out.push({ title: st, points: [p] }); });
+  return out;
+};
+
+// 主题三档：auto / light / dark。
+// auto 档只按时间段判定：19:00–6:00 用夜间，其余时间用日间，不跟随系统外观。
+const NIGHT_FROM = 19, NIGHT_TO = 6;
+const timeDark = () => { const h = new Date().getHours(); return h >= NIGHT_FROM || h < NIGHT_TO; };
+function resolveTheme() {
+  const mode = S.themeMode || 'auto';
+  if (mode === 'light' || mode === 'dark') return mode;
+  return timeDark() ? 'dark' : 'light';
+}
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  const b = $('themeBtn');
+  if (!b) return;
+  const mode = S.themeMode || 'auto';
+  const ic = mode === 'auto' ? 'auto' : (mode === 'dark' ? 'moon' : 'sun');
+  const label = mode === 'auto' ? '自动' : (mode === 'dark' ? '夜间' : '日间');
+  const now = t === 'dark' ? '夜间' : '日间';
+  const why = mode === 'auto' ? (timeDark() ? '夜间时段 19:00–6:00' : '白天时段') : '手动选择';
+  b.innerHTML = ico(ic) + '<span>' + label + '</span>';
+  b.setAttribute('title', '主题：' + label + '（' + why + '，现在是' + now + '）。点击依次切换：自动 → 日间 → 夜间');
+  b.setAttribute('aria-label', '主题：' + label + '，现在是' + now + '。点击切换');
+}
+function toggleTheme() {
+  const order = ['auto', 'light', 'dark'];
+  S.themeMode = order[(order.indexOf(S.themeMode || 'auto') + 1) % order.length];
+  save(); applyTheme(resolveTheme());
+}
+function syncTheme() {
+  const t = resolveTheme();
+  if (t !== document.documentElement.dataset.theme) applyTheme(t);
+}
+function measure() {
+  const m = document.querySelector('.masthead');
+  if (m) document.documentElement.style.setProperty('--masthead-h', m.offsetHeight + 'px');
+}
+function toTop() {
+  if (window.innerWidth <= 760) { const t = document.querySelector('.toc'); if (t) t.open = false; $('main').scrollIntoView(); }
+  else window.scrollTo(0, 0);
+}
+
+function pick(id) { S.cid = id; S.last = null; cur = null; view = 'point'; save(); render(); toTop(); }
+function show(id) { S.last = id; cur = id; view = 'point'; save(); render(); toTop(); }
+function go(d) { const a = all(), i = a.findIndex(x => x[0].id === cur); if (a[i + d]) show(a[i + d][0].id); }
+function dict() { view = 'dict'; render(); toTop(); }
+function marks() { view = 'marks'; render(); toTop(); }
+function marksHTML(c) {
+  const list = flat(c);
+  const ids = Object.keys(S.hl || {}).filter(k => (S.hl[k] || []).length);
+  const total = ids.reduce((a, k) => a + S.hl[k].length, 0);
+  if (!total) return '<p class="empty">还没有划重点。在任意一节里选中文字，就会浮出荧光笔工具条。</p>';
+  let h = `<p class="lede">共 ${total} 条重点，分布在 ${ids.length} 节。</p>`
+    + `<div class="mtools"><button type="button" class="btn" onclick="copyMarks(this)">${ico('down')}<span>复制全部</span></button>`
+    + `<button type="button" class="btn" onclick="clearMarks()">${ico('cross')}<span>清空全部</span></button></div>`;
+  ids.forEach(pid => {
+    const f = list.find(x => x[0].id === pid), arr = S.hl[pid] || [];
+    h += `<h3 class="mh">${f ? esc(f[0].title) : esc(pid)}<span class="n">${arr.length} 条</span></h3>`;
+    arr.forEach((m, i) => {
+      h += `<div class="mi"><span class="sw c${m.c}" aria-hidden="true"></span>`
+        + `<span class="mt">${esc(m.t)}${m.lost ? '（原文已改动，无法定位）' : ''}</span>`
+        + `<button type="button" class="btn" onclick="jumpMark('${pid}',${i})">跳到原文</button></div>`;
+    });
+  });
+  return h;
+}
+function marksText(c) {
+  const list = flat(c);
+  return Object.keys(S.hl || {}).filter(k => (S.hl[k] || []).length).map(pid => {
+    const f = list.find(x => x[0].id === pid);
+    return `【${f ? f[0].title : pid}】\n` + (S.hl[pid] || []).map(m => '· ' + m.t).join('\n');
+  }).join('\n\n');
+}
+function jumpMark(pid, i) {
+  const arr = (S.hl && S.hl[pid]) || [], m = arr[i];
+  show(pid);
+  const j = m ? arr.indexOf(m) : -1;
+  const el = j >= 0 ? document.querySelector('#main mark.hl[data-i="' + j + '"]') : null;
+  if (!el) { alert('原文已改动，找不到这条重点了。'); return; }
+  el.scrollIntoView({ block: 'center' });
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1400);
+}
+async function copyMarks(btn) {
+  const text = marksText(course());
+  let ok = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      let done = false;
+      await Promise.race([
+        navigator.clipboard.writeText(text).then(() => { done = true; }, () => { done = false; }),
+        new Promise(r => setTimeout(r, 1200))
+      ]);
+      ok = done;
+    }
+  } catch (e) { ok = false; }
+  if (!ok) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '0'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+  }
+  if (!ok) { alert('复制失败：浏览器不允许访问剪贴板，请手动选中清单里的文字复制。'); return; }
+  if (btn) { const old = btn.innerHTML; btn.textContent = '已复制'; setTimeout(() => { btn.innerHTML = old; }, 1500); }
+}
+function clearMarks() {
+  const n = Object.keys(S.hl || {}).reduce((a, k) => a + (S.hl[k] || []).length, 0);
+  if (!n) return;
+  if (!confirm(`确定清空全部 ${n} 条重点？此操作不能撤销。`)) return;
+  S.hl = {};
+  save(); render();
+}
+function back() { view = 'point'; render(); toTop(); }
+function gsearch(v) { gq = v; $('dlist').innerHTML = dictList(course()); }
+
+function termInner(t) {
+  let h = `<div class="term-h"><b>${esc(t.t)}</b>${t.en ? `<span class="en">${esc(t.en)}</span>` : ''}</div>${para(t.explain)}`;
+  if (t.analogy) h += `<p><b>类比：</b>${esc(t.analogy)}</p>`;
+  if (t.formula) h += `<div class="f">${esc(t.formula)}</div>`;
+  if (t.inPaper) h += `<p class="cite">${ico('book')}论文里：${esc(t.inPaper)}</p>`;
+  if (t.pitfall) h += `<p class="pit">${ico('alert')}<span><b>常见误解：</b>${esc(t.pitfall)}</span></p>`;
+  return h;
+}
+function termHTML(t) { return `<div class="term">${termInner(t)}</div>`; }
+function dictList(c) {
+  const q = gq.trim().toLowerCase();
+  const items = flat(c).flatMap(([p]) => (p.terms || []).map(t => [t, p]));
+  const hit = items.filter(([t]) => !q || (t.t + (t.en || '') + t.explain).toLowerCase().includes(q));
+  if (!hit.length) return `<p class="empty">没有匹配的术语。换个关键词试试，例如“中断容量”“CSI”“凸”。</p>`;
+  return hit.map(([t, p]) => `<div class="term">${termInner(t)}<p class="cite">${ico('book')}出自：${esc(p.title)}</p></div>`).join('')
+    + `<p class="count">显示 ${hit.length} / ${items.length} 个术语</p>`;
+}
+
+function tocHTML(gs, total) {
+  const open = window.innerWidth > 760;
+  let h = `<details class="toc"${open ? ' open' : ''}><summary><span>目录（${total} 节）</span>${ico('chevron')}</summary>`;
+  h += '<p class="toc-h">目录</p>';
+  gs.forEach(g => {
+    const d = g.points.filter(p => S.done[p.id]).length;
+    h += `<div class="st"><span>${esc(g.title)}</span><span class="n">${d}/${g.points.length}</span></div>`;
+    g.points.forEach(p => {
+      const on = p.id === cur && view === 'point', dn = !!S.done[p.id];
+      h += `<div class="pi${on ? ' on' : ''}${dn ? ' done' : ''}" role="button" tabindex="0"${on ? ' aria-current="true"' : ''}`
+        + ` onclick="show('${p.id}')"`
+        + ` onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();show('${p.id}');}">`
+        + `${ico(dn ? 'check' : on ? 'dot' : 'ring', 'mk')}<span>${esc(p.title)}</span></div>`;
+    });
+  });
+  return h + '</details>';
+}
+function railHTML(gs) {
+  return gs.map(g => `<span class="grp">${g.points.map(p =>
+    `<span class="cell${S.done[p.id] ? ' done' : (p.id === cur && view === 'point' ? ' cur' : '')}" title="${esc(p.title)}"></span>`).join('')}</span>`).join('');
+}
+function mapHTML(gs) {
+  return gs.map(g => {
+    const d = g.points.filter(p => S.done[p.id]).length;
+    return `<div class="row"><span class="nm">${esc(g.title)}</span><span class="cells">${g.points.map(p =>
+      `<button type="button" class="cell${S.done[p.id] ? ' done' : ''}" onclick="show('${p.id}')" title="${esc(p.title)}"`
+      + ` aria-label="${esc(p.title)}${S.done[p.id] ? '（已掌握）' : ''}"></button>`).join('')}</span>`
+      + `<span class="n">${d}/${g.points.length}</span></div>`;
+  }).join('');
+}
+
+function render() {
+  document.body.dataset.view = view;
+  const c = course();
+  if (!c) { $('main').innerHTML = '<div class="col"><h1>没有找到课程数据</h1><p>请确认 data 文件夹和 index.html 放在一起。</p></div>'; return; }
+  const list = flat(c), gs = stages(list);
+  const done = list.filter(x => S.done[x[0].id]).length;
+  $('course').innerHTML = COURSES.map(x => `<option value="${esc(x.id)}"${x.id === c.id ? ' selected' : ''}>${esc(x.title)}</option>`).join('');
+  $('prog').textContent = `已掌握 ${done} / ${list.length}`;
+  $('cells').innerHTML = railHTML(gs);
+  $('side').innerHTML = tocHTML(gs, list.length);
+
+  if (view === 'home') {
+    const last = S.last ? list.find(x => x[0].id === S.last) : null;
+    $('main').innerHTML = '<div class="col home">' + homeHTML(list, done, last) + '</div>';
+    measure(); return;
+  }
+
+  if (view === 'dict') {
+    const n = list.reduce((a, [p]) => a + (p.terms || []).length, 0);
+    $('main').innerHTML = `<div class="col"><h1>术语词典</h1>`
+      + `<p class="lede">共 ${n} 个专业名词，来自全部知识点。输入关键词可以筛选（中文名、英文名或解释里的任意词都能搜）。</p>`
+      + `<input id="q" type="search" value="${esc(gq)}" oninput="gsearch(this.value)" placeholder="例如：中断容量 / CSI / 凸" aria-label="搜索术语">`
+      + `<div id="dlist">${dictList(c)}</div>`
+      + `<div class="nav"><button type="button" class="btn" onclick="back()">${ico('left')}<span>返回学习</span></button></div></div>`;
+    measure(); return;
+  }
+
+  if (view === 'marks') {
+    $('main').innerHTML = `<div class="col"><h1>重点清单</h1>` + marksHTML(c)
+      + `<div class="nav"><button type="button" class="btn" onclick="back()">${ico('left')}<span>返回学习</span></button></div></div>`;
+    measure(); return;
+  }
+
+  const f = list.find(x => x[0].id === cur);
+  if (!f) {
+    $('main').innerHTML = `<div class="col cover"><h1>${esc(c.title)}</h1>`
+      + `<p class="lede">把这篇博士论文拆成 ${list.length} 节可以自学的知识点：每一节都告诉你先补什么、再看什么、名词怎么理解、学完怎么算学会。</p>`
+      + FIG
+      + `<h2>学习地图</h2><div class="map">${mapHTML(gs)}</div>`
+      + `<div class="how"><h2>怎么用</h2>`
+      + `<p>从左侧选择一个知识点开始，共 ${list.length} 节，建议按顺序由浅入深学习。</p>`
+      + `<p>每一节包含四部分：<b>前置知识</b>（先弄懂这些再看正文）、<b>正文</b>、<b>专业名词详解</b>、<b>自测题</b>。全部答对即打勾；笔记自动保存。</p>`
+      + `<p>右上角「术语词典」可以搜索全课程出现的所有专业名词。</p>`
+      + `<p><b>存档说明：</b>学习进度和笔记自动保存在本机浏览器里，不会上传。换电脑、重装系统或清理浏览器数据之前，请点右上角“导出存档”，以后用“导入存档”恢复。</p>`
+      + `</div></div>`;
+    measure(); return;
+  }
+
+  const [p, st] = f;
+  const prereq = p.prereq || [], terms = p.terms || [], quiz = p.quiz || [];
+  const a = S.ans[p.id] || {};
+  const right = quiz.filter((q, i) => a[i] === q.a).length;
+  const idx = list.findIndex(x => x[0].id === cur);
+
+  let b = `<h1>${esc(p.title)}</h1><p class="meta">${esc(st)}</p>`;
+  b += `<nav class="struct" aria-label="本节结构">`
+    + (prereq.length ? `<a href="#s-pre">前置知识 ${prereq.length}</a>` : '')
+    + `<a href="#s-body">正文</a>`
+    + (terms.length ? `<a href="#s-terms">专业名词 ${terms.length}</a>` : '')
+    + (quiz.length ? `<a href="#s-quiz">自测 ${right}/${quiz.length}</a>` : '')
+    + `<a href="#s-note">笔记</a></nav>`;
+
+  if (prereq.length) {
+    b += `<h2 id="s-pre">前置知识（先弄懂这些，再看正文）<span class="n">${prereq.length}</span></h2>`;
+    prereq.forEach(q => {
+      b += `<details open class="pre"><summary>${ico('chevron')}<span>${esc(q.name)}</span></summary><div class="prebody">`
+        + `<p><b>为什么需要：</b>${esc(q.why)}</p>${para(q.explain)}`
+        + `<p><b>学到什么程度就够：</b>${esc(q.level)}</p>`
+        + `<p class="chips"><span class="chip">${ico('book')}对应课程：${esc(q.course)}</span></p></div></details>`;
+    });
+  }
+
+  b += '<h2 id="s-body">正文</h2>';
+  let ul = false;
+  (p.body || []).forEach(line => {
+    if (line.startsWith('- ')) { if (!ul) { b += '<ul>'; ul = true; } b += `<li>${esc(line.slice(2))}</li>`; return; }
+    if (ul) { b += '</ul>'; ul = false; }
+    b += line.startsWith('> ') ? `<div class="f">${esc(line.slice(2))}</div>`
+       : line.startsWith('## ') ? `<h3>${esc(line.slice(3))}</h3>`
+       : `<p>${esc(line)}</p>`;
+  });
+  if (ul) b += '</ul>';
+
+  if (terms.length) b += `<h2 id="s-terms">专业名词详解<span class="n">${terms.length} 个</span></h2>` + terms.map(termHTML).join('');
+
+  b += `<h2 id="s-quiz">自测<span class="n">${right}/${quiz.length}</span></h2>`;
+  quiz.forEach((q, i) => {
+    const picked = a[i], answered = picked !== undefined;
+    b += `<div class="q"><b>${i + 1}. ${esc(q.q)}</b>`;
+    q.o.forEach((o, j) => {
+      const cls = !answered ? '' : j === q.a ? 'ok' : picked === j ? 'no' : '';
+      const mk = !answered ? '' : j === q.a ? ico('check', 'mk') : picked === j ? ico('cross', 'mk') : '';
+      b += `<button type="button" class="o ${cls}" onclick="ans('${p.id}',${i},${j})"><span class="k">${'ABCD'[j]}</span><span>${esc(o)}</span>${mk}</button>`;
+    });
+    if (answered) b += `<div class="exp"><b>${picked === q.a ? '正确。' : '正确答案：' + 'ABCD'[q.a] + '。'}</b>${esc(q.e)}</div>`;
+    b += '</div>';
+  });
+  b += `<button type="button" class="btn" onclick="redo('${p.id}')">重做本节自测</button>`;
+
+  b += `<h2 id="s-note">我的笔记（自动保存）</h2>`
+    + `<textarea oninput="note('${p.id}',this.value)" placeholder="写下你的理解、疑问、想查的课本章节…">${esc(S.note[p.id] || '')}</textarea>`;
+
+  const prev = list[idx - 1], next = list[idx + 1];
+  b += `<div class="nav">`
+    + `<button type="button" class="btn" onclick="go(-1)"${prev ? '' : ' disabled'}>${ico('left')}<span>上一节</span>${prev ? `<span class="nt">${esc(prev[0].title)}</span>` : ''}</button>`
+    + `<button type="button" class="btn primary" onclick="go(1)"${next ? '' : ' disabled'}><span>下一节</span>${next ? `<span class="nt">${esc(next[0].title)}</span>` : ''}${ico('right')}</button>`
+    + `</div>`;
+
+  $('main').innerHTML = `<div class="col">${b}</div>`;
+  measure();
+  if (cur) paintMarks(cur);
+}
+
+function ans(pid, i, j) {
+  (S.ans[pid] = S.ans[pid] || {})[i] = j;
+  const p = all().find(x => x[0].id === pid)[0], q = p.quiz || [];
+  if (q.length && q.every((x, k) => S.ans[pid][k] === x.a)) S.done[pid] = 1; else delete S.done[pid];
+  save(); render();
+}
+function redo(pid) { delete S.ans[pid]; delete S.done[pid]; save(); render(); }
+function note(pid, v) { S.note[pid] = v; save(); }
+
+// ---------- 重点高亮（数据层 + 贴回） ----------
+const HL_BLOCKS = '#main .col p, #main .col li, #main .col div.f, #main .col h3, #main .col div.exp, #main .col div.term-h, #main .col div.q > b';
+const HL_COLORS = ['', '重点', '已懂', '疑问', '公式/结论'];
+function textNodes(block) {
+  const w = document.createTreeWalker(block, NodeFilter.SHOW_TEXT), out = [];
+  let n, acc = 0;
+  while ((n = w.nextNode())) {
+    if (n.parentNode && n.parentNode.closest && n.parentNode.closest('svg')) continue;
+    out.push([n, acc, acc + n.length]); acc += n.length;
+  }
+  return out;
+}
+function blockText(block) { return textNodes(block).map(x => x[0].data).join(''); }
+function hlBlocks() { return Array.from(document.querySelectorAll(HL_BLOCKS)); }
+function offsetOf(block, node, off) {
+  const nodes = textNodes(block);
+  const r = document.createRange();
+  try { r.setStart(node, off); } catch (e) { r.selectNodeContents(block); }
+  r.collapse(true);
+  let acc = 0;
+  for (const [n, s, e] of nodes) {
+    if (r.comparePoint(n, 0) === 1) return s;
+    if (r.comparePoint(n, n.length) === -1) { acc = e; continue; }
+    let lo = 0, hi = n.length;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (r.comparePoint(n, mid) <= 0) lo = mid; else hi = mid - 1; }
+    return s + lo;
+  }
+  return acc;
+}
+function selMarks(range) {
+  const out = [];
+  hlBlocks().forEach((block, b) => {
+    if (!range.intersectsNode(block)) return;
+    const text = blockText(block);
+    let s = offsetOf(block, range.startContainer, range.startOffset);
+    let e = offsetOf(block, range.endContainer, range.endOffset);
+    if (s > e) { const x = s; s = e; e = x; }
+    s = Math.max(0, Math.min(s, text.length)); e = Math.max(0, Math.min(e, text.length));
+    if (e - s < 1) return;
+    const t = text.slice(s, e);
+    if (!t.trim()) return;
+    out.push({ b, s, e, t, c: 1 });
+  });
+  return out;
+}
+function addMarks(list) {
+  if (!cur || view !== 'point' || !list || !list.length) return;
+  const blocks = hlBlocks();
+  const arr = (S.hl[cur] = S.hl[cur] || []);
+  list.forEach(m => {
+    const block = blocks[m.b], text = block ? blockText(block) : '';
+    const next = [];
+    arr.forEach(o => {
+      if (o.lost || o.b !== m.b || o.e <= m.s || o.s >= m.e) { next.push(o); return; }
+      if (o.s < m.s) next.push(Object.assign({}, o, { e: m.s, t: text.slice(o.s, m.s) }));
+      if (o.e > m.e) next.push(Object.assign({}, o, { s: m.e, t: text.slice(m.e, o.e) }));
+    });
+    next.push(m);
+    arr.length = 0; next.forEach(x => arr.push(x));
+  });
+  arr.sort((x, y) => x.b - y.b || x.s - y.s);
+  save(); paintMarks(cur);
+}
+function wrapMark(block, s, e, c, i) {
+  const parts = [];
+  textNodes(block).forEach(([n, ns, ne]) => {
+    if (ne <= s || ns >= e) return;
+    const a = Math.max(0, s - ns), z = Math.min(n.length, e - ns);
+    let node = n;
+    if (z < node.length) node.splitText(z);
+    if (a > 0) node = node.splitText(a);
+    parts.push(node);
+  });
+  if (!parts.length) return;
+  const mark = document.createElement('mark');
+  mark.className = 'hl c' + c; mark.dataset.i = i;
+  parts[0].parentNode.insertBefore(mark, parts[0]);
+  parts.forEach(p => mark.appendChild(p));
+}
+function paintMarks(pid) {
+  const col = document.querySelector('#main .col');
+  if (!col) return;
+  col.querySelectorAll('mark.hl').forEach(m => {
+    const p = m.parentNode;
+    while (m.firstChild) p.insertBefore(m.firstChild, m);
+    p.removeChild(m); p.normalize();
+  });
+  const arr = (S.hl && S.hl[pid]) || [];
+  if (!arr.length) return;
+  const blocks = hlBlocks(), texts = blocks.map(blockText);
+  let changed = false;
+  arr.forEach(m => {
+    if (blocks[m.b] && texts[m.b].slice(m.s, m.e) === m.t) { if (m.lost) { delete m.lost; changed = true; } return; }
+    let best = null;
+    texts.forEach((tx, bi) => {
+      for (let from = 0; ;) {
+        const at = tx.indexOf(m.t, from); if (at === -1) break;
+        const d = Math.abs(bi - m.b);
+        if (!best || d < best.d) best = { d, b: bi, s: at, e: at + m.t.length };
+        from = at + 1;
+      }
+    });
+    if (best) { m.b = best.b; m.s = best.s; m.e = best.e; delete m.lost; changed = true; }
+    else if (!m.lost) { m.lost = true; changed = true; }
+  });
+  if (changed) arr.sort((x, y) => x.b - y.b || x.s - y.s);
+  const byBlock = new Map();
+  arr.forEach((m, i) => {
+    if (m.lost || !blocks[m.b]) return;
+    if (!byBlock.has(m.b)) byBlock.set(m.b, []);
+    byBlock.get(m.b).push({ s: m.s, e: m.e, c: m.c, i });
+  });
+  byBlock.forEach((items, b) => {
+    items.sort((x, y) => y.s - x.s);
+    let floor = Infinity;
+    items.forEach(it => {
+      if (it.e > floor) { arr[it.i].lost = true; changed = true; return; }
+      wrapMark(blocks[b], it.s, it.e, it.c, it.i);
+      floor = it.s;
+    });
+  });
+  if (changed) save();
+}
+
+function exp() { dl(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), 'study-save.json'); }
+function dl(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
+function imp(e) {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => {
+    let o; try { o = JSON.parse(t); } catch (err) { alert('这个文件不是有效的存档（JSON 解析失败）。'); e.target.value = ''; return; }
+    Object.assign(S, o); save(); location.reload();
+  }).catch(() => { alert('读取文件失败。'); e.target.value = ''; });
+}
+function impCourse(e) {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => {
+    const before = COURSES.length; window.LAST_ADDED = 0;
+    try { new Function(t)(); } catch (err) { alert('这个课程文件执行失败：' + err.message); e.target.value = ''; return; }
+    const added = window.LAST_ADDED || (COURSES.length > before ? 1 : 0);
+    if (!added) { alert('这个文件里没有新知识点（可能已导入过）。'); e.target.value = ''; return; }
+    S.src.push(t); S.cid = window.LAST_CID || COURSES[COURSES.length - 1].id; S.last = null; save(); location.reload();
+  }).catch(() => { alert('读取文件失败。'); e.target.value = ''; });
+}
+
+document.querySelectorAll('[data-ico]').forEach(el => el.insertAdjacentHTML('afterbegin', ico(el.dataset.ico)));
+applyTheme(resolveTheme());
+setInterval(syncTheme, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncTheme(); });
+// ---------- 重点高亮工具条（选区 → 新建 / 改色 / 取消） ----------
+let hlMode = null, hlTimer = 0;
+function hlAt(rect) {
+  const el = $('hlt');
+  el.classList.add('on');
+  const w = el.offsetWidth, h = el.offsetHeight, pad = 8;
+  let x = rect.left + rect.width / 2 - w / 2, y = rect.top - h - 10;
+  if (y < pad) y = rect.bottom + 10;
+  x = Math.max(pad, Math.min(x, window.innerWidth - w - pad));
+  y = Math.max(pad, Math.min(y, window.innerHeight - h - pad));
+  el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
+}
+function hlHide() { const el = $('hlt'); if (el) el.classList.remove('on'); hlMode = null; }
+function hlSync() {
+  const ae = document.activeElement;
+  if (ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT')) return;
+  const sel = getSelection();
+  const empty = !sel || !sel.rangeCount || sel.isCollapsed;
+  if (empty && hlMode && hlMode.type === 'edit') return;
+  if (view !== 'point' || !cur || empty) return hlHide();
+  const r = sel.getRangeAt(0), col = document.querySelector('#main .col');
+  if (!col || !col.contains(r.startContainer) || !col.contains(r.endContainer)) return hlHide();
+  const list = selMarks(r);
+  if (!list.length) return hlHide();
+  hlMode = { type: 'new', list };
+  $('hltx').hidden = true;
+  hlAt(r.getBoundingClientRect());
+}
+document.addEventListener('selectionchange', () => { clearTimeout(hlTimer); hlTimer = setTimeout(hlSync, 120); });
+document.addEventListener('mousedown', e => {
+  const t = e.target;
+  if (t && t.closest && (t.closest('#hlt') || t.closest('mark.hl'))) return;
+  hlHide();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hlHide(); });
+$('main').addEventListener('click', e => {
+  const m = e.target && e.target.closest ? e.target.closest('mark.hl') : null;
+  if (!m || view !== 'point' || !cur) return;
+  const i = +m.dataset.i, arr = (S.hl && S.hl[cur]) || [];
+  if (!arr[i]) return;
+  hlMode = { type: 'edit', i };
+  getSelection().removeAllRanges();
+  $('hltx').hidden = false;
+  hlAt(m.getBoundingClientRect());
+});
+$('hlt').addEventListener('click', e => {
+  const t = e.target;
+  const sw = t && t.closest ? t.closest('.sw') : null;
+  if (sw) {
+    const c = +sw.dataset.c;
+    if (hlMode && hlMode.type === 'new') addMarks(hlMode.list.map(m => Object.assign({}, m, { c })));
+    else if (hlMode && hlMode.type === 'edit') {
+      const arr = S.hl[cur] || [];
+      if (arr[hlMode.i]) { arr[hlMode.i].c = c; save(); paintMarks(cur); }
+    }
+    getSelection().removeAllRanges();
+    hlHide();
+    return;
+  }
+  const x = t && t.closest ? t.closest('.x') : null;
+  if (x && hlMode && hlMode.type === 'edit') {
+    const arr = S.hl[cur] || [];
+    arr.splice(hlMode.i, 1);
+    save(); paintMarks(cur);
+    hlHide();
+  }
+});
+window.addEventListener('scroll', hlHide, { passive: true });
+window.addEventListener('resize', measure);
+// 第一次打开（本次会话）先显示个人主页；地址带 #study 时直接进学习区
+try {
+  if (!/#study/.test(location.hash) && !sessionStorage.getItem('home.seen')) { view = 'home'; sessionStorage.setItem('home.seen', '1'); }
+} catch (e) { view = 'home'; }
+document.title = ME.name + ' · 个人网站';
+render();
+</script>
+</body>
+</html>
