@@ -313,6 +313,17 @@ button.brand:hover{color:var(--info)}
   margin:0 0 16px;padding:10px 0;background:var(--ground);border-bottom:1px solid var(--rule)}
 .backbar .hint{font-size:13px;line-height:1.5;color:var(--ink-3)}
 @media(max-width:760px){.backbar{top:0}}
+/* 云同步面板 */
+.syncstat{margin:12px 0 18px;padding:10px 14px;border:1px solid var(--rule);border-radius:4px;background:var(--surface);font-size:14px;line-height:1.6;color:var(--ink-2)}
+.syncstat.ok{display:flex;gap:8px;align-items:flex-start;border-color:var(--ok);background:var(--ok-tint);color:var(--ok)}
+.syncstat.busy{display:flex;gap:8px;align-items:center;border-color:var(--info);background:var(--info-tint);color:var(--info)}
+.syncstat.err{display:flex;gap:8px;align-items:flex-start;border-color:var(--no);background:var(--no-tint);color:var(--no)}
+.syncform{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.syncform input{flex:1 1 260px;min-width:0;padding:9px 12px;border:1px solid var(--rule-2);border-radius:4px;background:var(--ground);color:var(--ink);font:inherit;font-size:14px}
+.syncform input:focus{outline:2px solid var(--info);outline-offset:1px}
+.syncbtns{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.steps{margin:10px 0 14px;padding-left:22px;font-size:14.5px;line-height:1.8;color:var(--ink-2)}
+.steps b{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -327,6 +338,7 @@ button.brand:hover{color:var(--info)}
     <span class="more tbtn">
       <button class="btn" type="button" data-ico="more" onclick="moreToggle(event)" aria-haspopup="true" aria-expanded="false">更多</button>
       <span class="more-menu" role="menu">
+        <button type="button" role="menuitem" data-ico="sync" onclick="syncView()">云同步</button>
         <button type="button" role="menuitem" data-ico="down" onclick="exp()">导出存档</button>
         <button type="button" role="menuitem" data-ico="up" onclick="document.getElementById('imp').click()">导入存档</button>
         <button type="button" role="menuitem" data-ico="plus" onclick="document.getElementById('impc').click()">导入课程</button>
@@ -380,7 +392,14 @@ S.hl = S.hl || {};
 S.mark = S.mark || {};
 // 主题档位：auto（按时间段自动切换）/ light / dark；旧存档只有 theme，按当时的手动选择迁移
 S.themeMode = S.themeMode || S.theme || 'auto';
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { alert('存档失败：浏览器可能禁用了本地存储，请用“导出存档”手动保存。'); } };
+S.ts = S.ts || {}; S.hlx = S.hlx || {};
+const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } };
+const save = () => {
+  if (!saveLocal()) { alert('存档失败：浏览器可能禁用了本地存储，请用“导出存档”手动保存。'); return; }
+  try { syncSoon(); } catch (e) { /* 同步失败不影响本地存档 */ }
+};
+// 给旧重点补上稳定 id 和修改时间：两台设备按同样的坐标算出来的 id 相同，合并时不会重复
+Object.keys(S.hl).forEach(pid => (S.hl[pid] || []).forEach(m => { if (!m.id) m.id = hlId(m); if (!m.u) m.u = 1; }));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const para = s => String(s).split('\n').map(x => `<p>${esc(x)}</p>`).join('');
 S.src.forEach(src => { try { new Function(src)(); } catch (e) { console.warn(e); } });
@@ -428,6 +447,7 @@ const ICONS = {
   right: '<path d="M3.6 8h9m0 0L9 4.5M12.6 8 9 11.5"/>'
   , star: '<path d="M8 2.6l1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.2l-3.4 1.9.7-3.8L2.5 6.6l3.8-.5z"/>'
   , more: '<circle cx="3.6" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="12.4" cy="8" r="1.1" fill="currentColor" stroke="none"/>'
+  , sync: '<path d="M3.4 8a4.6 4.6 0 0 1 7.9-3.2"/><path d="M11.6 2.2v2.8H8.8"/><path d="M12.6 8a4.6 4.6 0 0 1-7.9 3.2"/><path d="M4.4 13.8v-2.8h2.8"/>'
 };
 const ico = (n, cls) => `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${ICONS[n] || ''}</svg>`;
 
@@ -543,8 +563,8 @@ function toTop() {
   else window.scrollTo(0, 0);
 }
 
-function pick(id) { S.cid = id; S.last = null; cur = null; view = 'point'; save(); render(); toTop(); }
-function show(id, keep) { if (view === 'point' && cur && cur !== id) saveMark(); S.last = id; cur = id; view = 'point'; save(); render(); if (keep) restoreMark(); else toTop(); }
+function pick(id) { S.cid = id; S.last = null; cur = null; view = 'point'; touch('last'); save(); render(); toTop(); }
+function show(id, keep) { if (view === 'point' && cur && cur !== id) saveMark(); S.last = id; cur = id; view = 'point'; touch('last'); save(); render(); if (keep) restoreMark(); else toTop(); }
 function go(d) { const a = all(), i = a.findIndex(x => x[0].id === cur); if (a[i + d]) show(a[i + d][0].id); }
 function dict() { if (view === 'point' && cur) saveMark(); view = 'dict'; render(); toTop(); }
 function marks() { if (view === 'point' && cur) saveMark(); view = 'marks'; render(); toTop(); }
@@ -612,6 +632,11 @@ function clearMarks() {
   const n = Object.keys(S.hl || {}).reduce((a, k) => a + (S.hl[k] || []).length, 0);
   if (!n) return;
   if (!confirm(`确定清空全部 ${n} 条重点？此操作不能撤销。`)) return;
+  const now = Date.now();
+  Object.keys(S.hl).forEach(pid => {
+    const d = (S.hlx[pid] = S.hlx[pid] || {});
+    (S.hl[pid] || []).forEach(m => { d[hlId(m)] = now; });
+  });
   S.hl = {};
   save(); render();
 }
@@ -701,8 +726,13 @@ function render() {
 
   if (view === 'marks') {
     $('main').innerHTML = `<div class="col">${backbarHTML()}<h1>重点清单</h1>`
-      + `<p class="meta">重点只保存在这台设备的浏览器里，手机和电脑不会自动同步。想把电脑上的重点搬到手机：在这台电脑上点「更多 → 导出存档」，把文件传到手机，再点「更多 → 导入存档」。</p>`
+      + `<p class="meta">${syncOn() ? '已开启云同步：这里的重点会自动同步到你的其他设备。' : '重点只保存在这台设备的浏览器里，手机和电脑不会自动同步。想把电脑上的重点搬到手机：在这台电脑上点「更多 → 导出存档」，把文件传到手机，再点「更多 → 导入存档」。也可以点「更多 → 云同步」打开自动同步。'}</p>`
       + marksHTML(c) + `</div>`;
+    measure(); return;
+  }
+
+  if (view === 'sync') {
+    $('main').innerHTML = `<div class="col">${backbarHTML()}${syncHTML()}</div>`;
     measure(); return;
   }
 
@@ -716,7 +746,7 @@ function render() {
       + `<p>从左侧选择一个知识点开始，共 ${list.length} 节，建议按顺序由浅入深学习。</p>`
       + `<p>每一节包含四部分：<b>前置知识</b>（先弄懂这些再看正文）、<b>正文</b>、<b>专业名词详解</b>、<b>自测题</b>。全部答对即打勾；笔记自动保存。</p>`
       + `<p>右上角「术语词典」可以搜索全课程出现的所有专业名词。</p>`
-      + `<p><b>存档说明：</b>学习进度和笔记自动保存在本机浏览器里，不会上传。换电脑、重装系统或清理浏览器数据之前，请点右上角“导出存档”，以后用“导入存档”恢复。</p>`
+      + `<p><b>存档说明：</b>学习进度和笔记自动保存在本机浏览器里。${syncOn() ? '已开启云同步，会自动同步到你的其他设备。' : '换电脑、重装系统或清理浏览器数据之前，请点右上角“导出存档”，以后用“导入存档”恢复。想让电脑和手机自动同步，点「更多 → 云同步」。'}</p>`
       + `</div></div>`;
     measure(); return;
   }
@@ -792,10 +822,10 @@ function ans(pid, i, j) {
   (S.ans[pid] = S.ans[pid] || {})[i] = j;
   const p = all().find(x => x[0].id === pid)[0], q = p.quiz || [];
   if (q.length && q.every((x, k) => S.ans[pid][k] === x.a)) S.done[pid] = 1; else delete S.done[pid];
-  save(); render();
+  touch('ans:' + pid); save(); render();
 }
-function redo(pid) { delete S.ans[pid]; delete S.done[pid]; save(); render(); }
-function note(pid, v) { S.note[pid] = v; save(); }
+function redo(pid) { delete S.ans[pid]; delete S.done[pid]; touch('ans:' + pid); save(); render(); }
+function note(pid, v) { S.note[pid] = v; touch('note:' + pid); save(); }
 
 // ---------- 阅读位置：回到上次读到的地方 ----------
 // 视线起点：桌面端报头吸顶，正文从报头下面开始算；手机端报头不吸顶，从视口顶端算
@@ -814,8 +844,8 @@ function markIdx() {
 }
 function saveMark() {
   const i = markIdx();
-  if (i < 0) return;
-  S.mark[cur] = i; save();
+  if (i < 0 || S.mark[cur] === i) return;
+  S.mark[cur] = i; touch('mark:' + cur); save();
 }
 function placeMark() {
   const col = document.querySelector('#main .col');
@@ -977,13 +1007,17 @@ function addMarks(list) {
   if (!cur || view !== 'point' || !list || !list.length) return;
   const blocks = hlBlocks();
   const arr = (S.hl[cur] = S.hl[cur] || []);
+  const now = Date.now(), dead = (S.hlx[cur] = S.hlx[cur] || {});
   list.forEach(m => {
+    if (!m.id) m.id = uid();
+    m.u = now;
     const block = blocks[m.b], text = block ? blockText(block) : '';
     const next = [];
     arr.forEach(o => {
       if (o.lost || o.b !== m.b || o.e <= m.s || o.s >= m.e) { next.push(o); return; }
-      if (o.s < m.s) next.push(Object.assign({}, o, { e: m.s, t: text.slice(o.s, m.s) }));
-      if (o.e > m.e) next.push(Object.assign({}, o, { s: m.e, t: text.slice(m.e, o.e) }));
+      dead[hlId(o)] = now;
+      if (o.s < m.s) next.push(Object.assign({}, o, { id: uid(), u: now, e: m.s, t: text.slice(o.s, m.s) }));
+      if (o.e > m.e) next.push(Object.assign({}, o, { id: uid(), u: now, s: m.e, t: text.slice(m.e, o.e) }));
     });
     next.push(m);
     arr.length = 0; next.forEach(x => arr.push(x));
@@ -1058,7 +1092,7 @@ function imp(e) {
   const f = e.target.files[0]; if (!f) return;
   f.text().then(t => {
     let o; try { o = JSON.parse(t); } catch (err) { alert('这个文件不是有效的存档（JSON 解析失败）。'); e.target.value = ''; return; }
-    Object.assign(S, o); save(); location.reload();
+    Object.assign(S, o); touchAll(); save(); location.reload();
   }).catch(() => { alert('读取文件失败。'); e.target.value = ''; });
 }
 function impCourse(e) {
@@ -1070,6 +1104,206 @@ function impCourse(e) {
     if (!added) { alert('这个文件里没有新知识点（可能已导入过）。'); e.target.value = ''; return; }
     S.src.push(t); S.cid = window.LAST_CID || COURSES[COURSES.length - 1].id; S.last = null; save(); location.reload();
   }).catch(() => { alert('读取文件失败。'); e.target.value = ''; });
+}
+
+// ---------- 云同步（GitHub Gist） ----------
+const SYNC_KEY = 'study.sync', SYNC_FILE = 'study-sync.json', SYNC_API = 'https://api.github.com';
+const SYNC_FIELDS = ['done', 'note', 'ans', 'hl', 'hlx', 'mark', 'last', 'ts'];
+let SYNC_STATE = { busy: '', err: '' };
+let syncT = 0, syncDirty = false, syncOffArmed = false;
+function syncCfg() { try { return JSON.parse(localStorage.getItem(SYNC_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function syncSet(o) { try { localStorage.setItem(SYNC_KEY, JSON.stringify(o)); } catch (e) {} }
+function syncOn() { const c = syncCfg(); return !!(c.token && c.gistId); }
+function uid() { return 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function hlId(m) { return m.id || ('L' + m.b + ':' + m.s + ':' + m.e + ':' + m.c); }
+function touch(k) { S.ts[k] = Date.now(); }
+function touchAll() {
+  S.ts = S.ts || {}; S.hlx = S.hlx || {};
+  const now = Date.now();
+  Object.keys(S.note || {}).forEach(k => { S.ts['note:' + k] = now; });
+  Object.keys(S.ans || {}).forEach(k => { S.ts['ans:' + k] = now; });
+  Object.keys(S.mark || {}).forEach(k => { S.ts['mark:' + k] = now; });
+  S.ts.last = now;
+  Object.keys(S.hl || {}).forEach(pid => (S.hl[pid] || []).forEach(m => { if (!m.id) m.id = hlId(m); m.u = now; }));
+}
+function syncPayload() {
+  const o = { v: 1, app: 'study-app', savedAt: Date.now() };
+  SYNC_FIELDS.forEach(k => { o[k] = k === 'last' ? (S.last || null) : (S[k] || {}); });
+  return o;
+}
+async function gh(path, opt) {
+  opt = opt || {};
+  const c = syncCfg();
+  const h = { Accept: 'application/vnd.github+json' };
+  if (c.token) h.Authorization = 'Bearer ' + c.token;
+  if (opt.body) h['Content-Type'] = 'application/json';
+  let r;
+  try {
+    r = await fetch(SYNC_API + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined });
+  } catch (e) { throw new Error('连不上 GitHub，请检查网络'); }
+  if (r.status === 401) throw new Error('令牌已失效，请重新连接');
+  if (r.status === 403) throw new Error('令牌权限不足或请求太频繁');
+  if (!r.ok) throw new Error('GitHub 返回 ' + r.status);
+  return r.json();
+}
+// 合并云端数据：重点按 id 取并集（被删掉的不复活），笔记/答题/阅读位置按最后修改时间
+function mergePayload(r) {
+  if (!r || typeof r !== 'object') return false;
+  S.ts = S.ts || {}; S.hlx = S.hlx || {};
+  let changed = false;
+  new Set(Object.keys(S.hl || {}).concat(Object.keys(r.hl || {}))).forEach(pid => {
+    const mine = S.hl[pid] || [], theirs = (r.hl && r.hl[pid]) || [];
+    const dm = S.hlx[pid] || {}, dr = (r.hlx && r.hlx[pid]) || {};
+    const map = new Map();
+    mine.concat(theirs).forEach(m => {
+      if (!m || typeof m.t !== 'string') return;
+      const id = hlId(m), u = m.u || 1;
+      if ((dm[id] || 0) >= u || (dr[id] || 0) >= u) return;
+      const old = map.get(id);
+      if (!old || (old.u || 1) < u) map.set(id, Object.assign({}, m, { id: id, u: u }));
+    });
+    const arr = Array.from(map.values()).sort((x, y) => x.b - y.b || x.s - y.s);
+    const before = JSON.stringify(S.hl[pid] || []);
+    if (arr.length) S.hl[pid] = arr; else delete S.hl[pid];
+    if (JSON.stringify(S.hl[pid] || []) !== before) changed = true;
+    const d = {};
+    new Set(Object.keys(dm).concat(Object.keys(dr))).forEach(k => { d[k] = Math.max(dm[k] || 0, dr[k] || 0); });
+    if (Object.keys(d).length) S.hlx[pid] = d; else delete S.hlx[pid];
+  });
+  ['note', 'ans', 'mark'].forEach(k => {
+    const mine = S[k] || {}, theirs = r[k] || {};
+    Object.keys(theirs).forEach(pid => {
+      const key = k + ':' + pid, rt = (r.ts || {})[key] || 0, lt = S.ts[key] || 0;
+      if (rt > lt) {
+        mine[pid] = theirs[pid]; S.ts[key] = rt; changed = true;
+        if (k === 'ans') { if (r.done && r.done[pid]) S.done[pid] = 1; else delete S.done[pid]; }
+      }
+    });
+    S[k] = mine;
+  });
+  const rl = (r.ts || {}).last || 0, ll = S.ts.last || 0;
+  if (rl > ll && r.last) { S.last = r.last; S.ts.last = rl; changed = true; }
+  return changed;
+}
+async function syncPull() {
+  const c = syncCfg();
+  const g = await gh('/gists/' + c.gistId);
+  const f = g && g.files && g.files[SYNC_FILE];
+  if (!f) throw new Error('云端没有找到同步文件');
+  let text = f.content;
+  if (f.truncated && f.raw_url) { const rr = await fetch(f.raw_url); text = await rr.text(); }
+  let remote = null;
+  try { remote = JSON.parse(text); } catch (e) { throw new Error('云端数据格式不对'); }
+  return mergePayload(remote);
+}
+async function syncPush() {
+  const c = syncCfg();
+  await gh('/gists/' + c.gistId, { method: 'PATCH', body: { files: { [SYNC_FILE]: { content: JSON.stringify(syncPayload()) } } } });
+  const n = syncCfg(); n.lastSync = Date.now(); n.lastErr = ''; syncSet(n);
+  return true;
+}
+async function syncRun() {
+  if (!syncOn()) return false;
+  if (SYNC_STATE.busy) { syncDirty = true; return false; }
+  SYNC_STATE = { busy: 'pull', err: '' };
+  syncPaint();
+  try {
+    const changed = await syncPull();
+    if (changed) { saveLocal(); render(); }
+    SYNC_STATE.busy = 'push'; syncPaint();
+    await syncPush();
+    SYNC_STATE = { busy: '', err: '' };
+  } catch (e) {
+    SYNC_STATE = { busy: '', err: String((e && e.message) || e) };
+    const n = syncCfg(); n.lastErr = SYNC_STATE.err; syncSet(n);
+  }
+  syncPaint();
+  if (syncDirty) { syncDirty = false; setTimeout(syncFlush, 200); }
+  return !SYNC_STATE.err;
+}
+function syncSoon() {
+  if (!syncOn()) return;
+  syncDirty = true;
+  clearTimeout(syncT);
+  syncT = setTimeout(syncFlush, 3000);
+}
+async function syncFlush() { syncDirty = false; return syncRun(); }
+function syncStatusHTML() {
+  if (SYNC_STATE.err) return `<p class="syncstat err">${ico('alert')}<span>${esc(SYNC_STATE.err)}</span></p>`;
+  if (SYNC_STATE.busy === 'verify') return `<p class="syncstat busy">${ico('sync')}<span>正在验证令牌…</span></p>`;
+  const c = syncCfg();
+  if (!syncOn()) return `<p class="syncstat">未连接</p>`;
+  const t = c.lastSync ? new Date(c.lastSync) : null;
+  const p2 = n => String(n).padStart(2, '0');
+  const when = t ? `${p2(t.getHours())}:${p2(t.getMinutes())}:${p2(t.getSeconds())}` : '还没有同步过';
+  const act = SYNC_STATE.busy === 'pull' ? ' · 正在从云端拉取…' : SYNC_STATE.busy === 'push' ? ' · 正在上传…' : '';
+  return `<p class="syncstat ok">${ico(SYNC_STATE.busy ? 'sync' : 'check')}<span>已连接 · 账号 ${esc(c.user || '?')} · 上次同步 ${when}${act}</span></p>`;
+}
+function syncPaint() { const el = document.getElementById('syncstat'); if (el) el.innerHTML = syncStatusHTML(); }
+function syncHTML() {
+  let h = '<h1>云同步</h1>'
+    + '<p class="lede">把重点、笔记、答题进度和阅读位置放进你自己的 GitHub Gist，电脑和手机打开同一个网站就能自动同步。</p>'
+    + `<div id="syncstat">${syncStatusHTML()}</div>`;
+  if (!syncOn()) {
+    h += '<h2>怎么连</h2>'
+      + '<ol class="steps">'
+      + '<li>打开 <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">GitHub 令牌创建页</a>（Tokens classic）。</li>'
+      + '<li>Note 随便写，Expiration 选 1 年，Select scopes 里<b>只勾 gist</b>，然后点 Generate token。</li>'
+      + '<li>复制生成的那串令牌（只显示一次），粘贴到下面，点「连接」。</li>'
+      + '</ol>'
+      + '<div class="syncform">'
+      + '<input id="synctok" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴令牌" aria-label="GitHub 令牌" onkeydown="if(event.key===\'Enter\'){syncConnectUI();}">'
+      + '<button type="button" class="btn primary" onclick="syncConnectUI()">连接</button>'
+      + '</div>'
+      + '<p class="meta">令牌只存在这台设备的浏览器里，不会上传到网站，也不会写进网页源码；它只有 gist 权限，碰不到你的仓库。不想用了点「断开连接」，或者去 GitHub 撤销。</p>'
+      + '<p class="meta">云端用的是 secret gist：它不出现在你的公开列表里，但拿到链接的人能读到内容，别往笔记里写隐私。</p>';
+  } else {
+    h += '<div class="syncbtns">'
+      + `<button type="button" class="btn primary" onclick="syncNow()">${ico('sync')}<span>立即同步</span></button>`
+      + `<button type="button" class="btn" id="syncoff" onclick="syncDisconnect()">${syncOffArmed ? '再点一次确认断开' : '断开连接'}</button>`
+      + '</div>'
+      + '<h2>同步规则</h2>'
+      + '<p><b>重点：</b>两边都保留；删掉的那条不会复活。</p>'
+      + '<p><b>笔记、答题、阅读位置：</b>谁改得晚听谁的。</p>'
+      + '<p><b>导入的课程文件、主题：</b>不同步，每台设备各设各的。</p>'
+      + '<p class="meta">改动后停手 3 秒自动上传；每次打开页面先拉云端再合并。断网时照常能用，联网后自动补上。</p>';
+  }
+  return h;
+}
+function syncView() { if (view === 'point' && cur) saveMark(); view = 'sync'; syncOffArmed = false; render(); toTop(); }
+function syncNow() { return syncRun(); }
+async function syncConnectUI() {
+  const el = document.getElementById('synctok');
+  const token = el ? String(el.value || '').trim() : '';
+  if (!token) { SYNC_STATE = { busy: '', err: '请先粘贴令牌' }; syncPaint(); return; }
+  if (!/^gh[pousr]_/.test(token)) { SYNC_STATE = { busy: '', err: '这看起来不是 GitHub 令牌' }; syncPaint(); return; }
+  SYNC_STATE = { busy: 'verify', err: '' };
+  syncPaint();
+  try {
+    syncSet({ token: token, gistId: '', user: '', lastSync: 0 });
+    const me = await gh('/user');
+    const list = await gh('/gists?per_page=100');
+    let g = (list || []).find(x => x && x.files && x.files[SYNC_FILE]);
+    if (!g) {
+      g = await gh('/gists', { method: 'POST', body: { description: '学习站同步数据（study-app）', public: false, files: { [SYNC_FILE]: { content: JSON.stringify(syncPayload()) } } } });
+    }
+    syncSet({ token: token, gistId: g.id, user: (me && me.login) || '', lastSync: Date.now() });
+    SYNC_STATE = { busy: '', err: '' };
+    if (view === 'sync') render();
+    await syncRun();
+  } catch (e) {
+    syncSet({});
+    SYNC_STATE = { busy: '', err: String((e && e.message) || e) };
+    if (view === 'sync') render();
+  }
+}
+function syncDisconnect() {
+  if (!syncCfg().token) return;
+  if (!syncOffArmed) { syncOffArmed = true; const b = document.getElementById('syncoff'); if (b) b.textContent = '再点一次确认断开'; return; }
+  syncOffArmed = false;
+  try { localStorage.removeItem(SYNC_KEY); } catch (e) {}
+  SYNC_STATE = { busy: '', err: '' };
+  if (view === 'sync') render();
 }
 
 document.querySelectorAll('[data-ico]').forEach(el => el.insertAdjacentHTML('afterbegin', ico(el.dataset.ico)));
@@ -1132,7 +1366,7 @@ $('hlt').addEventListener('click', e => {
     if (hlMode && hlMode.type === 'new') addMarks(hlMode.list.map(m => Object.assign({}, m, { c })));
     else if (hlMode && hlMode.type === 'edit') {
       const arr = S.hl[cur] || [];
-      if (arr[hlMode.i]) { arr[hlMode.i].c = c; save(); paintMarks(cur); }
+      if (arr[hlMode.i]) { arr[hlMode.i].c = c; arr[hlMode.i].u = Date.now(); save(); paintMarks(cur); }
     }
     getSelection().removeAllRanges();
     hlHide();
@@ -1141,6 +1375,8 @@ $('hlt').addEventListener('click', e => {
   const x = t && t.closest ? t.closest('.x') : null;
   if (x && hlMode && hlMode.type === 'edit') {
     const arr = S.hl[cur] || [];
+    const gone = arr[hlMode.i];
+    if (gone) { const d = (S.hlx[cur] = S.hlx[cur] || {}); d[hlId(gone)] = Date.now(); }
     arr.splice(hlMode.i, 1);
     save(); paintMarks(cur);
     hlHide();
@@ -1162,6 +1398,14 @@ try {
 document.title = ME.name + ' · 个人网站';
 render();
 if (view === 'point' && cur) restoreMark();
+// 已连接云端：打开页面先拉云端再合并；云端的阅读位置更新就跳过去
+if (syncOn()) {
+  syncRun().then(() => {
+    if (view === 'point' && S.last && S.last !== cur) { cur = S.last; render(); restoreMark(); }
+  });
+}
+window.addEventListener('online', () => { if (syncOn()) syncRun(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && syncOn()) syncRun(); });
 </script>
 </body>
 </html>
