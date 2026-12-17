@@ -255,6 +255,7 @@ mark.hl.c4{background:var(--hl4)}
 .mi .sw{flex:none;margin-top:5px}
 .mi .mt{flex:1;min-width:0;font-size:14.5px;line-height:1.75;color:var(--ink)}
 .mi .btn{flex:none;margin-top:1px}
+.mi .btn.del{color:var(--no)}
 mark.hl.flash{animation:hlflash 1.4s ease-out}
 @keyframes hlflash{0%{box-shadow:0 0 0 0 var(--info);outline:2px solid var(--info)}100%{box-shadow:0 0 0 10px transparent;outline:2px solid transparent}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}mark.hl.flash{animation:none!important;outline:2px solid var(--info)}}
@@ -594,7 +595,8 @@ function marksHTML(c) {
     arr.forEach((m, i) => {
       h += `<div class="mi"><span class="sw c${m.c}" aria-hidden="true"></span>`
         + `<span class="mt">${esc(m.t)}${m.lost ? '（原文已改动，无法定位）' : ''}</span>`
-        + `<button type="button" class="btn" onclick="jumpMark('${pid}',${i})">跳到原文</button></div>`;
+        + `<button type="button" class="btn" onclick="jumpMark('${pid}',${i})">跳到原文</button>`
+        + `<button type="button" class="btn del" onclick="delMark('${pid}',${i})">删除</button></div>`;
     });
   });
   return h;
@@ -615,6 +617,15 @@ function jumpMark(pid, i) {
   el.scrollIntoView({ block: 'center' });
   el.classList.add('flash');
   setTimeout(() => el.classList.remove('flash'), 1400);
+}
+function delMark(pid, i) {
+  const arr = (S.hl && S.hl[pid]) || [], gone = arr[i];
+  if (!gone) return;
+  if (!confirm('删除这条重点？')) return;
+  const d = (S.hlx[pid] = S.hlx[pid] || {});
+  d[hlId(gone)] = Date.now();
+  arr.splice(i, 1);
+  save(); render();
 }
 async function copyMarks(btn) {
   const text = marksText(course());
@@ -1082,20 +1093,53 @@ function addMarks(list) {
   save(); paintMarks(cur);
 }
 function wrapMark(block, s, e, c, i) {
-  const parts = [];
-  textNodes(block).forEach(([n, ns, ne]) => {
-    if (ne <= s || ns >= e) return;
-    const a = Math.max(0, s - ns), z = Math.min(n.length, e - ns);
+  const all = textNodes(block);
+  const hit = all.filter(x => x[2] > s && x[1] < e);
+  if (!hit.length) return;
+  // 整段被覆盖的内联元素（<b>、术语按钮…）整体搬进高亮；只被切到一半的，在元素内部单独包一层。
+  // 这样不会把术语按钮的文字拆走——否则按钮会变成空壳，再也点不开词典。
+  const covered = el => {
+    const list = all.filter(x => el.contains(x[0]));
+    return list.length > 0 && list.every(x => x[1] >= s && x[2] <= e);
+  };
+  const outer = hit.map(x => {
+    let el = x[0].parentNode, best = null;
+    while (el && el !== block) { if (!covered(el)) break; best = el; el = el.parentNode; }
+    return best;
+  });
+  const parts = hit.map(x => {
+    const n = x[0], a = Math.max(0, s - x[1]), z = Math.min(n.length, e - x[1]);
     let node = n;
     if (z < node.length) node.splitText(z);
     if (a > 0) node = node.splitText(a);
-    parts.push(node);
+    return node;
   });
-  if (!parts.length) return;
-  const mark = document.createElement('mark');
-  mark.className = 'hl c' + c; mark.dataset.i = i;
-  parts[0].parentNode.insertBefore(mark, parts[0]);
-  parts.forEach(p => mark.appendChild(p));
+  const items = [];
+  parts.forEach((node, k) => {
+    const cont = outer[k];
+    if (cont) {
+      const last = items[items.length - 1];
+      if (last && last.node === cont) return;
+      items.push({ node: cont, fixed: false });
+    } else {
+      items.push({ node: node, fixed: node.parentNode !== block });
+    }
+  });
+  // 相邻、且能搬进同一个 <mark> 的合成一组，尽量让一条高亮保持连续
+  const groups = [];
+  let cur = null;
+  items.forEach(it => {
+    const P = cur ? cur.parent : null;
+    const join = cur && !it.fixed && (it.node.nodeType === 3 ? it.node.parentNode === P : P.contains(it.node));
+    if (!join) { cur = { parent: it.node.parentNode, list: [] }; groups.push(cur); }
+    cur.list.push(it);
+  });
+  groups.forEach(g => {
+    const mark = document.createElement('mark');
+    mark.className = 'hl c' + c; mark.dataset.i = i;
+    g.parent.insertBefore(mark, g.list[0].node);
+    g.list.forEach(it => mark.appendChild(it.node));
+  });
 }
 function paintMarks(pid) {
   const col = document.querySelector('#main .col');
