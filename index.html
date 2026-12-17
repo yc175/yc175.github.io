@@ -308,6 +308,11 @@ button.brand:hover{color:var(--info)}
 .bookmark::before,.bookmark::after{content:'';flex:1;height:1px;background:var(--info);opacity:.35}
 .bookmark span{flex:none;padding:3px 10px;border:1px solid var(--info);border-radius:999px;background:var(--info-tint)}
 @media(max-width:760px){.bookmark{scroll-margin-top:10px}}
+/* 词典/重点清单顶部的吸顶返回条：滚到哪儿都看得到「返回学习」 */
+.backbar{position:sticky;top:var(--masthead-h);z-index:10;display:flex;align-items:center;gap:10px;
+  margin:0 0 16px;padding:10px 0;background:var(--ground);border-bottom:1px solid var(--rule)}
+.backbar .hint{font-size:13px;line-height:1.5;color:var(--ink-3)}
+@media(max-width:760px){.backbar{top:0}}
 </style>
 </head>
 <body>
@@ -611,6 +616,12 @@ function clearMarks() {
   save(); render();
 }
 function back() { view = 'point'; render(); restoreMark(); }
+// 词典/重点清单顶部的返回条：有书签就说回到上次读到的地方，没有就说清会回到哪儿
+function backbarHTML() {
+  const hint = !cur ? '回到课程目录' : (S.mark[cur] ? '回到上次读到的地方' : '回到这一节的开头');
+  return `<div class="backbar"><button type="button" class="btn" onclick="back()">${ico('left')}<span>返回学习</span></button>`
+    + `<span class="hint">${hint}</span></div>`;
+}
 function gsearch(v) { gq = v; $('dlist').innerHTML = dictList(course()); }
 
 function termInner(t) {
@@ -681,19 +692,17 @@ function render() {
 
   if (view === 'dict') {
     const n = list.reduce((a, [p]) => a + (p.terms || []).length, 0);
-    $('main').innerHTML = `<div class="col"><h1>术语词典</h1>`
+    $('main').innerHTML = `<div class="col">${backbarHTML()}<h1>术语词典</h1>`
       + `<p class="lede">共 ${n} 个专业名词，来自全部知识点。输入关键词可以筛选（中文名、英文名或解释里的任意词都能搜）。</p>`
       + `<input id="q" type="search" value="${esc(gq)}" oninput="gsearch(this.value)" placeholder="例如：中断容量 / CSI / 凸" aria-label="搜索术语">`
-      + `<div id="dlist">${dictList(c)}</div>`
-      + `<div class="nav"><button type="button" class="btn" onclick="back()">${ico('left')}<span>返回学习</span></button></div></div>`;
+      + `<div id="dlist">${dictList(c)}</div></div>`;
     measure(); return;
   }
 
   if (view === 'marks') {
-    $('main').innerHTML = `<div class="col"><h1>重点清单</h1>`
+    $('main').innerHTML = `<div class="col">${backbarHTML()}<h1>重点清单</h1>`
       + `<p class="meta">重点只保存在这台设备的浏览器里，手机和电脑不会自动同步。想把电脑上的重点搬到手机：在这台电脑上点「更多 → 导出存档」，把文件传到手机，再点「更多 → 导入存档」。</p>`
-      + marksHTML(c)
-      + `<div class="nav"><button type="button" class="btn" onclick="back()">${ico('left')}<span>返回学习</span></button></div></div>`;
+      + marksHTML(c) + `</div>`;
     measure(); return;
   }
 
