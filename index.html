@@ -275,6 +275,9 @@ button.brand:hover{color:var(--info)}
 .card b{display:block;font:600 16px/1.5 var(--serif);margin-bottom:4px}
 .card span{display:block;font-size:14px;line-height:1.75;color:var(--ink-2)}
 .card .go{margin-top:8px;font-size:13.5px;color:var(--info)}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.tag{display:inline-block;padding:5px 13px;border:1px solid var(--rule-2);border-radius:999px;background:var(--surface);
+  font-size:14px;line-height:1.5;color:var(--ink-2)}
 </style>
 </head>
 <body>
@@ -413,13 +416,7 @@ const FIG = `<figure class="fig">
 const ME = {
   name: '地狱の皮卡丘',
   line: 'Soochow University · 智能测控工程 · 大一',
-  bio: '正在从零开始学无线通信与信号处理，把导师给的博士论文拆成能自学的知识点。',
-  about: [
-    '专业：智能测控工程，大一',
-    '正在读：顾琪《基于无线能量传输的通信系统优化设计》（北京交通大学博士学位论文，2020）',
-    '正在补：高等数学、线性代数、概率论、电路、信号与系统',
-    '这个网站：把我自己的学习笔记整理成随时能翻的知识点'
-  ],
+  tags: ['百合', 'BangDream', '雀魂'],
   links: [],
   foot: ''
 };
@@ -427,10 +424,9 @@ function home() { view = 'home'; render(); toTop(); }
 function enterStudy() { view = 'point'; cur = null; render(); toTop(); }
 function homeHTML(list, done, last) {
   const links = (ME.links || []).map(l => `<a class="btn" href="${esc(l.href)}"${/^https?:/.test(l.href) ? ' target="_blank" rel="noopener"' : ''}>${esc(l.label)}</a>`).join('');
-  const about = (ME.about || []).map(x => `<li>${esc(x)}</li>`).join('');
+  const tags = (ME.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('');
   return `<div class="me"><div class="avatar" aria-hidden="true">${esc(Array.from(ME.name)[0] || '')}</div>`
     + `<div><h1>${esc(ME.name)}</h1><p class="meta">${esc(ME.line)}</p></div></div>`
-    + `<p class="lede">${esc(ME.bio)}</p>`
     + (links ? `<div class="me-links">${links}</div>` : '')
     + `<h2>这个网站里有什么</h2><div class="cards">`
     + `<a class="card" href="#study" onclick="event.preventDefault();enterStudy()"><b>论文学习</b>`
@@ -440,7 +436,7 @@ function homeHTML(list, done, last) {
     + `<a class="card" href="#marks" onclick="event.preventDefault();marks()"><b>重点清单</b><span>把正文里划过的重点集中起来，可以一键复制成笔记。</span><span class="go">打开 →</span></a>`
     + `</div>`
     + (last ? `<p class="meta">上次学到「${esc(last[0].title)}」· <a href="#study" onclick="event.preventDefault();show('${esc(last[0].id)}')">继续</a></p>` : '')
-    + `<h2>关于我</h2><ul>${about}</ul>`
+    + (tags ? `<h2>关于我</h2><div class="tags">${tags}</div>` : '')
     + (ME.foot ? `<p class="meta">${esc(ME.foot)}</p>` : '');
 }
 let cur = S.last || null, view = 'point', gq = '';
