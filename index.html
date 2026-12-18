@@ -72,12 +72,12 @@ small{color:var(--ink-3)}
 
 /* 报头：标题行 + 进度条 */
 .masthead{position:sticky;top:0;z-index:20;background:var(--ground);border-bottom:1px solid var(--rule)}
-.masthead-in{max-width:1240px;margin:0 auto;padding:9px 20px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.masthead-in{max-width:1360px;margin:0 auto;padding:9px 20px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
 .brand{font:600 17px/1.4 var(--serif);letter-spacing:.04em;margin-right:4px}
 .sp{flex:1 1 auto}
 #course{font:inherit;font-size:13.5px;padding:6px 8px;border:1px solid var(--rule);border-radius:4px;
   background:var(--surface);color:var(--ink);max-width:100%}
-.rail{max-width:1240px;margin:0 auto;padding:8px 20px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.rail{max-width:1360px;margin:0 auto;padding:8px 20px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .count{font:13px/1.4 var(--mono);color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cells{display:flex;flex-wrap:wrap;gap:3px}
 .grp{display:flex;gap:3px}
@@ -103,7 +103,7 @@ button.cell:hover{border-color:var(--info)}
 .skip:focus{left:12px}
 
 /* 版面：左侧目录页 + 右侧阅读栏 */
-#wrap{display:flex;align-items:flex-start;max-width:1240px;margin:0 auto;padding:0 20px}
+#wrap{display:flex;align-items:flex-start;max-width:1360px;margin:0 auto;padding:0 20px}
 #side{width:300px;flex:none;position:sticky;top:var(--masthead-h);max-height:calc(100vh - var(--masthead-h));
   overflow:auto;padding:20px 18px 24px 0;border-right:1px solid var(--rule)}
 #main{flex:1;min-width:0;min-height:60vh;padding:26px 0 64px 36px}
@@ -332,6 +332,28 @@ button.brand:hover{color:var(--info)}
 .syncbtns{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
 .steps{margin:10px 0 14px;padding-left:22px;font-size:14.5px;line-height:1.8;color:var(--ink-2)}
 .steps b{color:var(--ink)}
+/* 笔记栏：桌面端常驻正文右侧，窄屏变成可以收起的抽屉 */
+#notepane{width:280px;flex:none;position:sticky;top:var(--masthead-h);max-height:calc(100vh - var(--masthead-h));
+  overflow:auto;padding:20px 0 24px 20px;border-left:1px solid var(--rule)}
+#notepane[hidden]{display:none}
+.np-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 2px}
+.np-h b{font:600 15px/1.5 var(--serif);color:var(--ink)}
+.np-t{margin:0 0 10px;font-size:13px;line-height:1.6;color:var(--ink-3)}
+#notepane textarea{min-height:240px}
+.np-hint{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:var(--ink-3)}
+.np-x{display:none}
+@media(max-width:1100px){
+  #notepane{position:fixed;right:0;top:var(--masthead-h);bottom:0;width:min(360px,100vw);max-height:none;z-index:45;
+    padding:16px 16px 24px;background:var(--ground);border-left:1px solid var(--rule);
+    box-shadow:-10px 0 30px rgba(0,0,0,.16);transform:translateX(105%);visibility:hidden;
+    transition:transform .2s ease,visibility 0s linear .2s}
+  body.np-open #notepane{transform:none;visibility:visible;transition:transform .2s ease,visibility 0s linear 0s}
+  .np-x{display:inline-flex}
+}
+@media(max-width:760px){#notepane{top:0;width:100vw;border-left:0}}
+/* 词典排序切换 */
+.dsort{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px;font-size:13.5px;color:var(--ink-3)}
+.dsort .btn.on{border-color:var(--info);color:var(--info);background:var(--info-tint)}
 </style>
 </head>
 <body>
@@ -343,6 +365,7 @@ button.brand:hover{color:var(--info)}
     <span class="sp"></span>
     <button class="btn tbtn" type="button" data-ico="book" onclick="dict()">术语词典</button>
     <button class="btn tbtn" type="button" data-ico="star" onclick="marks()">重点清单</button>
+    <button class="btn tbtn" type="button" data-ico="note" onclick="noteFocus()">笔记</button>
     <span class="more tbtn">
       <button class="btn" type="button" data-ico="more" onclick="moreToggle(event)" aria-haspopup="true" aria-expanded="false">更多</button>
       <span class="more-menu" role="menu">
@@ -362,7 +385,14 @@ button.brand:hover{color:var(--info)}
   </div>
 </header>
 <div class="quickbar" id="quickbar" role="toolbar" aria-label="快捷功能"></div>
-<div id="wrap"><div id="side"></div><div id="main"></div></div>
+<div id="wrap"><div id="side"></div><div id="main"></div>
+  <aside id="notepane" aria-label="本节笔记" hidden>
+    <div class="np-h"><b>我的笔记</b><button type="button" class="btn np-x" onclick="noteClose()">收起</button></div>
+    <p class="np-t" id="npTitle"></p>
+    <textarea id="npArea" oninput="note(cur,this.value)" placeholder="写下你的理解、疑问、想查的课本章节…"></textarea>
+    <p class="np-hint">自动保存；换一节会自动换成那一节的笔记。</p>
+  </aside>
+</div>
 <div class="hlt" id="hlt" role="toolbar" aria-label="重点高亮">
   <button type="button" class="sw c1" data-c="1" title="重点" aria-label="重点"></button>
   <button type="button" class="sw c2" data-c="2" title="已懂" aria-label="已懂"></button>
@@ -457,6 +487,7 @@ const ICONS = {
   , star: '<path d="M8 2.6l1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.2l-3.4 1.9.7-3.8L2.5 6.6l3.8-.5z"/>'
   , more: '<circle cx="3.6" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="12.4" cy="8" r="1.1" fill="currentColor" stroke="none"/>'
   , sync: '<path d="M3.4 8a4.6 4.6 0 0 1 7.9-3.2"/><path d="M11.6 2.2v2.8H8.8"/><path d="M12.6 8a4.6 4.6 0 0 1-7.9 3.2"/><path d="M4.4 13.8v-2.8h2.8"/>'
+  , note: '<path d="M3.2 2.8h9.6v10.4H3.2z"/><path d="M5.6 5.8h4.8M5.6 8h4.8M5.6 10.2h2.8"/>'
 };
 const ico = (n, cls) => `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${ICONS[n] || ''}</svg>`;
 
@@ -513,10 +544,15 @@ function homeHTML(list, done, last) {
     + (ME.foot ? `<p class="meta">${esc(ME.foot)}</p>` : '');
 }
 let cur = S.last || null, view = 'point', gq = '';
+let gsort = S.dsort === 'point' ? 'point' : 'appear';   // 词典排序：按出现顺序 / 按小节顺序
 const $ = id => document.getElementById(id);
 const course = () => COURSES.find(c => c.id === S.cid) || COURSES[0];
 const flat = c => c.stages.flatMap(s => s.points.map(p => [p, s.title]));
 const all = () => flat(course());
+// 荧光笔可以画在正文里，也可以画在术语词典里；词典的重点单独存一个伪 id
+const DICT_PID = '__dict__';
+function hlPid() { return view === 'dict' ? DICT_PID : (view === 'point' && cur ? cur : null); }
+function hlTitle(c, pid) { const f = flat(c).find(x => x[0].id === pid); return f ? f[0].title : (pid === DICT_PID ? '术语词典' : pid); }
 const stages = list => {
   const out = [];
   list.forEach(([p, st]) => { const g = out[out.length - 1]; if (g && g.title === st) g.points.push(p); else out.push({ title: st, points: [p] }); });
@@ -586,12 +622,12 @@ function marksHTML(c) {
   const ids = Object.keys(S.hl || {}).filter(k => (S.hl[k] || []).length);
   const total = ids.reduce((a, k) => a + S.hl[k].length, 0);
   if (!total) return '<p class="empty">还没有划重点。在任意一节里选中文字，就会浮出荧光笔工具条。</p>';
-  let h = `<p class="lede">共 ${total} 条重点，分布在 ${ids.length} 节。</p>`
+  let h = `<p class="lede">共 ${total} 条重点，分布在 ${ids.length} 处。</p>`
     + `<div class="mtools"><button type="button" class="btn" onclick="copyMarks(this)">${ico('down')}<span>复制全部</span></button>`
     + `<button type="button" class="btn" onclick="clearMarks()">${ico('cross')}<span>清空全部</span></button></div>`;
   ids.forEach(pid => {
-    const f = list.find(x => x[0].id === pid), arr = S.hl[pid] || [];
-    h += `<h3 class="mh">${f ? esc(f[0].title) : esc(pid)}<span class="n">${arr.length} 条</span></h3>`;
+    const arr = S.hl[pid] || [];
+    h += `<h3 class="mh">${esc(hlTitle(c, pid))}<span class="n">${arr.length} 条</span></h3>`;
     arr.forEach((m, i) => {
       h += `<div class="mi"><span class="sw c${m.c}" aria-hidden="true"></span>`
         + `<span class="mt">${esc(m.t)}${m.lost ? '（原文已改动，无法定位）' : ''}</span>`
@@ -602,15 +638,13 @@ function marksHTML(c) {
   return h;
 }
 function marksText(c) {
-  const list = flat(c);
   return Object.keys(S.hl || {}).filter(k => (S.hl[k] || []).length).map(pid => {
-    const f = list.find(x => x[0].id === pid);
-    return `【${f ? f[0].title : pid}】\n` + (S.hl[pid] || []).map(m => '· ' + m.t).join('\n');
+    return `【${hlTitle(c, pid)}】\n` + (S.hl[pid] || []).map(m => '· ' + m.t).join('\n');
   }).join('\n\n');
 }
 function jumpMark(pid, i) {
   const arr = (S.hl && S.hl[pid]) || [], m = arr[i];
-  show(pid);
+  if (pid === DICT_PID) { gq = ''; dict(); } else show(pid);
   const j = m ? arr.indexOf(m) : -1;
   const el = j >= 0 ? document.querySelector('#main mark.hl[data-i="' + j + '"]') : null;
   if (!el) { alert('原文已改动，找不到这条重点了。'); return; }
@@ -670,7 +704,7 @@ function backbarHTML() {
   return `<div class="backbar"><button type="button" class="btn" onclick="back()">${ico('left')}<span>返回学习</span></button>`
     + `<span class="hint">${hint}</span></div>`;
 }
-function gsearch(v) { gq = v; $('dlist').innerHTML = dictList(course()); }
+function gsearch(v) { gq = v; $('dlist').innerHTML = dictList(course()); paintMarks(DICT_PID); }
 
 function termInner(t) {
   let h = `<div class="term-h"><b>${esc(t.t)}</b>${t.en ? `<span class="en">${esc(t.en)}</span>` : ''}</div>${para(t.explain)}`;
@@ -683,11 +717,32 @@ function termInner(t) {
 function termHTML(t) { return `<div class="term">${termInner(t)}</div>`; }
 function dictList(c) {
   const q = gq.trim().toLowerCase();
-  const items = flat(c).flatMap(([p]) => (p.terms || []).map(t => [t, p]));
-  const hit = items.filter(([t]) => !q || (t.t + (t.en || '') + t.explain).toLowerCase().includes(q));
-  if (!hit.length) return `<p class="empty">没有匹配的术语。换个关键词试试，例如“中断容量”“CSI”“凸”。</p>`;
-  return hit.map(([t, p]) => `<div class="term">${termInner(t)}<p class="cite">${ico('book')}出自：${esc(p.title)}</p></div>`).join('')
-    + `<p class="count">显示 ${hit.length} / ${items.length} 个术语</p>`;
+  let items = flat(c).flatMap(([p], pi) => (p.terms || []).map(t => ({ t, p, pi })));
+  const total = items.length;
+  if (q) items = items.filter(x => (x.t.t + (x.t.en || '') + x.t.explain).toLowerCase().includes(q));
+  const list = flat(c), order = termOrder(c);
+  if (gsort === 'appear') {
+    items = items.map((x, i) => ({ x, i, at: order.pos.has(x.t.t) ? order.pos.get(x.t.t) : Infinity }))
+      .sort((a, b) => a.at - b.at || a.i - b.i).map(o => o.x);
+  }
+  if (!items.length) return `<p class="empty">没有匹配的术语。换个关键词试试，例如“中断容量”“CSI”“凸”。</p>`;
+  return items.map(x => {
+    const fp = gsort === 'appear' && order.where.has(x.t.t) ? list[order.where.get(x.t.t)] : null;
+    const extra = fp && fp[0].id !== x.p.id ? ` · 首次出现：${esc(fp[0].title)}` : '';
+    return `<div class="term">${termInner(x.t)}<p class="cite">${ico('book')}出自：${esc(x.p.title)}${extra}</p></div>`;
+  }).join('') + `<p class="count">显示 ${items.length} / ${total} 个术语</p>`;
+}
+function sortHTML() {
+  return `<div class="dsort" id="dsort"><span>排序</span>`
+    + `<button type="button" class="btn${gsort === 'appear' ? ' on' : ''}" onclick="setSort('appear')">按出现顺序</button>`
+    + `<button type="button" class="btn${gsort === 'point' ? ' on' : ''}" onclick="setSort('point')">按小节顺序</button></div>`;
+}
+function setSort(v) {
+  gsort = v === 'point' ? 'point' : 'appear';
+  S.dsort = gsort; save();
+  const w = $('dsort'); if (w) w.outerHTML = sortHTML();
+  $('dlist').innerHTML = dictList(course());
+  paintMarks(DICT_PID);
 }
 
 function tocHTML(gs, total) {
@@ -721,7 +776,7 @@ function mapHTML(gs) {
   }).join('');
 }
 
-function render() {
+function renderInner() {
   document.body.dataset.view = view;
   const c = course();
   if (!c) { $('main').innerHTML = '<div class="col"><h1>没有找到课程数据</h1><p>请确认 data 文件夹和 index.html 放在一起。</p></div>'; return; }
@@ -741,9 +796,11 @@ function render() {
   if (view === 'dict') {
     const n = list.reduce((a, [p]) => a + (p.terms || []).length, 0);
     $('main').innerHTML = `<div class="col">${backbarHTML()}<h1>术语词典</h1>`
-      + `<p class="lede">共 ${n} 个专业名词，来自全部知识点。输入关键词可以筛选（中文名、英文名或解释里的任意词都能搜）。</p>`
+      + `<p class="lede">共 ${n} 个专业名词，来自全部知识点。输入关键词可以筛选（中文名、英文名或解释里的任意词都能搜）。选中任意一段文字就能用荧光笔画重点，画法和正文一样。</p>`
+      + sortHTML()
       + `<input id="q" type="search" value="${esc(gq)}" oninput="gsearch(this.value)" placeholder="例如：中断容量 / CSI / 凸" aria-label="搜索术语">`
       + `<div id="dlist">${dictList(c)}</div></div>`;
+    paintMarks(DICT_PID);
     measure(); return;
   }
 
@@ -786,7 +843,7 @@ function render() {
     + `<a href="#s-body">正文</a>`
     + (terms.length ? `<a href="#s-terms">专业名词 ${terms.length}</a>` : '')
     + (quiz.length ? `<a href="#s-quiz">自测 ${right}/${quiz.length}</a>` : '')
-    + `<a href="#s-note">笔记</a></nav>`;
+    + `<a href="#notepane" onclick="noteFocus();return false;">笔记</a></nav>`;
 
   if (prereq.length) {
     b += `<h2 id="s-pre">前置知识（先弄懂这些，再看正文）<span class="n">${prereq.length}</span></h2>`;
@@ -824,10 +881,6 @@ function render() {
     b += '</div>';
   });
   b += `<button type="button" class="btn" onclick="redo('${p.id}')">重做本节自测</button>`;
-
-  b += `<h2 id="s-note">我的笔记（自动保存）</h2>`
-    + `<textarea oninput="note('${p.id}',this.value)" placeholder="写下你的理解、疑问、想查的课本章节…">${esc(S.note[p.id] || '')}</textarea>`;
-
   const prev = list[idx - 1], next = list[idx + 1];
   b += `<div class="nav">`
     + `<button type="button" class="btn" onclick="go(-1)"${prev ? '' : ' disabled'}>${ico('left')}<span>上一节</span>${prev ? `<span class="nt">${esc(prev[0].title)}</span>` : ''}</button>`
@@ -840,6 +893,7 @@ function render() {
   markTerms();
   if (cur) paintMarks(cur);
 }
+function render() { renderInner(); notePaint(); }
 
 function ans(pid, i, j) {
   (S.ans[pid] = S.ans[pid] || {})[i] = j;
@@ -849,6 +903,24 @@ function ans(pid, i, j) {
 }
 function redo(pid) { delete S.ans[pid]; delete S.done[pid]; touch('ans:' + pid); save(); render(); }
 function note(pid, v) { S.note[pid] = v; touch('note:' + pid); save(); }
+// ---------- 笔记栏：桌面端常驻正文右侧，窄屏变成可以收起的抽屉 ----------
+function notePaint() {
+  const el = $('notepane');
+  if (!el) return;
+  const f = view === 'point' && cur ? all().find(x => x[0].id === cur) : null;
+  if (!f) { el.hidden = true; document.body.classList.remove('np-open'); return; }
+  el.hidden = false;
+  const t = $('npTitle'); if (t) t.textContent = f[0].title;
+  const a = $('npArea'), want = S.note[cur] || '';
+  if (a && a.value !== want) a.value = want;
+}
+function noteFocus() {
+  if (view !== 'point' || !cur) { if (!cur) return; show(cur, true); }
+  document.body.classList.add('np-open');
+  const a = $('npArea');
+  if (a) a.focus();
+}
+function noteClose() { document.body.classList.remove('np-open'); }
 
 // ---------- 阅读位置：回到上次读到的地方 ----------
 // 视线起点：桌面端报头吸顶，正文从报头下面开始算；手机端报头不吸顶，从视口顶端算
@@ -899,17 +971,36 @@ function restoreMark() {
 let markT = 0;
 
 // ---------- 术语标记：正文里第一次出现的术语，点了跳到词典 ----------
+function termAliases(t) {
+  const out = [];
+  const add = n => { n = (n || '').trim(); if (n.length >= 2 && !out.includes(n)) out.push(n); };
+  const full = String(t.t || '');
+  add(full);
+  add(full.replace(/（[^）]*）/g, ''));
+  const m = full.match(/（([^）]*)）/);
+  if (m) m[1].split(/[、与和]/).forEach(add);
+  // 复合术语（「A与B」「A和B」「A、B」）在正文里常常分开出现，拆开的两半也算别名
+  if (/[与和、]/.test(full)) {
+    full.split(/[与和、]/).forEach(part => {
+      add(part);
+      add(part.replace(/\s*[α-ωΑ-Ω]\s*$/, ''));   // 去掉末尾的希腊字母，如「功率切割比例 α」→「功率切割比例」
+      const head = part.split(/\s+/)[0];
+      if (/[一-龥]/.test(head)) add(head);        // 「隐函数 t_1(t_0)」→「隐函数」
+    });
+  }
+  (t.alias || []).forEach(add);
+  add(t.en);
+  return out;
+}
 let TERM_KEYS = null;
 function termKeys() {
   const c = course();
   if (TERM_KEYS && TERM_KEYS.cid === c.id) return TERM_KEYS;
   const map = new Map();
-  flat(c).forEach(([p]) => (p.terms || []).forEach(t => {
-    [t.t, t.en].forEach(n => {
-      n = (n || '').trim();
-      if (n.length >= 2 && !map.has(n)) map.set(n, t.t);
-    });
-  }));
+  const reg = (n, key) => { n = (n || '').trim(); if (n.length >= 2 && !map.has(n)) map.set(n, key); };
+  const ts = flat(c).flatMap(([p]) => p.terms || []);
+  ts.forEach(t => { reg(t.t, t.t); reg(t.en, t.t); });        // 第一轮：规范名优先
+  ts.forEach(t => termAliases(t).forEach(n => reg(n, t.t)));  // 第二轮：别名
   const names = Array.from(map.keys()).sort((a, b) => b.length - a.length);
   const re = names.length ? new RegExp(names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g') : null;
   TERM_KEYS = { cid: c.id, map, re };
@@ -962,6 +1053,36 @@ function markTerms() {
       mid.parentNode.replaceChild(b, mid);
     }
   });
+}
+// 词典「按出现顺序」用：每个术语在正文里最早出现的位置（字符偏移）与所在小节
+function pointText(p, stageTitle) {
+  const parts = [p.title, stageTitle];
+  (p.prereq || []).forEach(q => parts.push(q.name, q.why, q.explain, q.level, q.course));
+  (p.body || []).forEach(line => { if (!line.startsWith('> ')) parts.push(line); });
+  (p.quiz || []).forEach(q => parts.push(q.q, q.e));
+  return parts.filter(Boolean).join('\n');
+}
+function findFirst(text, name) {
+  if (!name || name.length < 2) return -1;
+  let at = text.indexOf(name);
+  while (at >= 0) { if (edgeOk(text, at, name.length)) return at; at = text.indexOf(name, at + 1); }
+  return -1;
+}
+let TERM_ORDER = null;
+function termOrder(c) {
+  if (TERM_ORDER && TERM_ORDER.cid === c.id) return TERM_ORDER;
+  const list = flat(c), pos = new Map(), where = new Map(), starts = [];
+  let text = '', base = 0;
+  list.forEach(([p, st]) => { const t = pointText(p, st); starts.push(base); text += t + '\n'; base += t.length + 1; });
+  const pointOf = at => { let i = 0; for (let k = 0; k < starts.length; k++) if (starts[k] <= at) i = k; return i; };
+  list.forEach(([p]) => (p.terms || []).forEach(t => {
+    if (pos.has(t.t)) return;
+    let best = -1;
+    for (const n of termAliases(t)) { const at = findFirst(text, n); if (at >= 0 && (best < 0 || at < best)) best = at; }
+    if (best >= 0) { pos.set(t.t, best); where.set(t.t, pointOf(best)); }
+  }));
+  TERM_ORDER = { cid: c.id, pos, where };
+  return TERM_ORDER;
 }
 function termJump(key) {
   if (view === 'point' && cur) saveMark();
@@ -1071,10 +1192,11 @@ function selMarks(range) {
   return out;
 }
 function addMarks(list) {
-  if (!cur || view !== 'point' || !list || !list.length) return;
+  const pid = hlPid();
+  if (!pid || !list || !list.length) return;
   const blocks = hlBlocks();
-  const arr = (S.hl[cur] = S.hl[cur] || []);
-  const now = Date.now(), dead = (S.hlx[cur] = S.hlx[cur] || {});
+  const arr = (S.hl[pid] = S.hl[pid] || []);
+  const now = Date.now(), dead = (S.hlx[pid] = S.hlx[pid] || {});
   list.forEach(m => {
     if (!m.id) m.id = uid();
     m.u = now;
@@ -1090,7 +1212,7 @@ function addMarks(list) {
     arr.length = 0; next.forEach(x => arr.push(x));
   });
   arr.sort((x, y) => x.b - y.b || x.s - y.s);
-  save(); paintMarks(cur);
+  save(); paintMarks(pid);
 }
 function wrapMark(block, s, e, c, i) {
   const all = textNodes(block);
@@ -1430,7 +1552,7 @@ function hlSync() {
   const sel = getSelection();
   const empty = !sel || !sel.rangeCount || sel.isCollapsed;
   if (empty && hlMode && hlMode.type === 'edit') return;
-  if (view !== 'point' || !cur || empty) return hlHide();
+  if (!hlPid() || empty) return hlHide();
   const r = sel.getRangeAt(0), col = document.querySelector('#main .col');
   if (!col || !col.contains(r.startContainer) || !col.contains(r.endContainer)) return hlHide();
   const list = selMarks(r);
@@ -1450,9 +1572,10 @@ $('main').addEventListener('click', e => {
   const tm = e.target && e.target.closest ? e.target.closest('.term-mark') : null;
   if (tm) { termJump(tm.dataset.t); return; }
   const m = e.target && e.target.closest ? e.target.closest('mark.hl') : null;
-  if (!m || view !== 'point' || !cur) return;
+  const pid = hlPid();
+  if (!m || !pid) return;
   if (e.target.closest && e.target.closest('.term-mark')) return;
-  const i = +m.dataset.i, arr = (S.hl && S.hl[cur]) || [];
+  const i = +m.dataset.i, arr = (S.hl && S.hl[pid]) || [];
   if (!arr[i]) return;
   hlMode = { type: 'edit', i };
   getSelection().removeAllRanges();
@@ -1461,25 +1584,26 @@ $('main').addEventListener('click', e => {
 });
 $('hlt').addEventListener('click', e => {
   const t = e.target;
+  const pid = hlPid();
   const sw = t && t.closest ? t.closest('.sw') : null;
   if (sw) {
     const c = +sw.dataset.c;
     if (hlMode && hlMode.type === 'new') addMarks(hlMode.list.map(m => Object.assign({}, m, { c })));
     else if (hlMode && hlMode.type === 'edit') {
-      const arr = S.hl[cur] || [];
-      if (arr[hlMode.i]) { arr[hlMode.i].c = c; arr[hlMode.i].u = Date.now(); save(); paintMarks(cur); }
+      const arr = (pid && S.hl[pid]) || [];
+      if (arr[hlMode.i]) { arr[hlMode.i].c = c; arr[hlMode.i].u = Date.now(); save(); if (pid) paintMarks(pid); }
     }
     getSelection().removeAllRanges();
     hlHide();
     return;
   }
   const x = t && t.closest ? t.closest('.x') : null;
-  if (x && hlMode && hlMode.type === 'edit') {
-    const arr = S.hl[cur] || [];
+  if (x && hlMode && hlMode.type === 'edit' && pid) {
+    const arr = S.hl[pid] || [];
     const gone = arr[hlMode.i];
-    if (gone) { const d = (S.hlx[cur] = S.hlx[cur] || {}); d[hlId(gone)] = Date.now(); }
+    if (gone) { const d = (S.hlx[pid] = S.hlx[pid] || {}); d[hlId(gone)] = Date.now(); }
     arr.splice(hlMode.i, 1);
-    save(); paintMarks(cur);
+    save(); paintMarks(pid);
     hlHide();
   }
 });
