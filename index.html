@@ -7,6 +7,7 @@
 <meta name="description" content="地狱の皮卡丘的个人网站：智能测控工程专业大一学生的论文学习笔记。">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="avatar.jpg">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
 <script>
 (function () {
   var mode = 'auto', t;
@@ -79,6 +80,7 @@ small{color:var(--ink-3)}
   background:var(--surface);color:var(--ink);max-width:100%}
 .rail{max-width:1360px;margin:0 auto;padding:8px 20px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .count{font:13px/1.4 var(--mono);color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+#dlist .count{white-space:normal}
 .cells{display:flex;flex-wrap:wrap;gap:3px}
 .grp{display:flex;gap:3px}
 .grp + .grp{margin-left:7px}
@@ -130,6 +132,22 @@ button.cell:hover{border-color:var(--info)}
 .struct a:hover{color:var(--info);border-color:var(--info)}
 .f{background:var(--surface);border:1px solid var(--rule-2);border-radius:4px;padding:12px 14px;margin:12px 0;
   font:14px/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+/* 公式块：交给 KaTeX 排版，长的可以横向滚动 */
+.f.tex{white-space:normal;overflow-wrap:normal;overflow-x:auto;font-size:15px;line-height:1.9}
+.f.tex .katex-display{margin:.2em 0;text-align:left}
+.f.tex .katex{font-size:1.06em}
+.f.tex .katex-error{color:var(--no);font:13px/1.6 var(--mono);white-space:pre-wrap}
+/* 行内公式：原文留在隐藏节点里（荧光笔偏移量按原文算），显示的是 KaTeX 排版 */
+.im{position:relative;display:inline-block;white-space:nowrap;vertical-align:baseline}
+.im-raw{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);
+  white-space:nowrap;opacity:0;pointer-events:none}
+.im-tex{font-size:1.02em}
+.im-tex .katex{font-size:1em}
+mark.hl .im-tex{background:transparent}
+/* 太长的行内公式：单独占一行，可以横向滚动，不撑破页面 */
+.im.im-wide{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;
+  margin:.35em 0;padding:2px 0;-webkit-overflow-scrolling:touch}
+.im.im-wide .im-tex{display:inline-block;min-width:max-content}
 
 /* 前置知识卡 */
 details.pre{background:var(--surface);border:1px solid var(--rule-2);border-radius:4px;margin:12px 0}
@@ -154,6 +172,13 @@ details.pre[open]>summary .ico{transform:rotate(90deg)}
 .term p{margin:7px 0}
 .cite{display:flex;align-items:baseline;gap:6px;margin:8px 0 0;font:13px/1.6 var(--mono);color:var(--ink-3)}
 .cite .ico{width:14px;height:14px;transform:translateY(2px)}
+.term-more{margin:10px 0 2px;border-top:1px dashed var(--rule);padding-top:8px}
+.term-more>summary{list-style:none;cursor:pointer;display:flex;align-items:flex-start;gap:8px;font:13px/1.6 var(--mono);color:var(--ink-3)}
+.term-more>summary::-webkit-details-marker{display:none}
+.term-more>summary .ico{margin-top:4px;color:var(--ink-3);transition:transform .12s ease}
+.term-more[open]>summary .ico{transform:rotate(90deg)}
+.term.sub{margin:8px 0 0;padding:10px 12px;background:var(--surface);border:1px solid var(--rule-2);border-radius:4px}
+.term.sub:first-of-type{border-top:1px solid var(--rule-2);padding-top:10px}
 .pit{display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;padding:9px 11px;background:var(--warn-tint);
   border:1px solid var(--rule-2);border-radius:4px;font-size:14px;line-height:1.65;color:var(--ink)}
 .pit .ico{margin-top:3px;color:var(--warn)}
@@ -423,7 +448,577 @@ window.addCourse = function (c) {
 <script src="data/wpt-2.js"></script>
 <script src="data/wpt-3.js"></script>
 <script src="data/wpt-4.js"></script>
+<script src="vendor/katex/katex.min.js"></script>
+<script>/* TEXNORM-BEGIN (与 texnorm.js 同步，改算法时两边一起改) */
+// ===== 数学公式：把内容里的 ASCII 伪公式规范成 LaTeX（交给 KaTeX 渲染） =====
+// 纯 JS、无依赖。index.html 内联同一份；Node 里可以直接 require 做批量校验。
+// 用法：texNorm('C = B * log2(1 + SNR)')  ->  'C = B \cdot \log_2(1 + \mathrm{SNR})'
+(function (root) {
+  'use strict';
+
+  // 希腊字母名（长的排前面，避免 alpha 抢在 varepsilon 前面）
+  const GREEK = ['varepsilon', 'vartheta', 'varphi', 'varsigma', 'upsilon', 'epsilon', 'lambda', 'Lambda',
+    'Sigma', 'sigma', 'theta', 'Theta', 'delta', 'Delta', 'alpha', 'gamma', 'Gamma', 'kappa', 'omega',
+    'Omega', 'beta', 'zeta', 'iota', 'phi', 'Phi', 'psi', 'chi', 'tau', 'rho', 'eta', 'mu', 'nu', 'xi',
+    'pi', 'Pi', 'Xi', 'Psi', 'Upsilon'];
+  const UNI = {
+    'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'δ': 'delta', 'ε': 'varepsilon', 'ζ': 'zeta', 'η': 'eta',
+    'θ': 'theta', 'ι': 'iota', 'κ': 'kappa', 'λ': 'lambda', 'μ': 'mu', 'ν': 'nu', 'ξ': 'xi', 'π': 'pi',
+    'ρ': 'rho', 'σ': 'sigma', 'τ': 'tau', 'υ': 'upsilon', 'φ': 'phi', 'χ': 'chi', 'ψ': 'psi', 'ω': 'omega',
+    'Γ': 'Gamma', 'Δ': 'Delta', 'Θ': 'Theta', 'Λ': 'Lambda', 'Ξ': 'Xi', 'Π': 'Pi', 'Σ': 'Sigma',
+    'Υ': 'Upsilon', 'Φ': 'Phi', 'Ψ': 'Psi', 'Ω': 'Omega'
+  };
+  // 需要竖排的英文词（先长后短）
+  const WORDS = ['subject to', 'otherwise', 'maximize', 'minimize', 'integral', 'noise', 'over', 'from',
+    'with', 'and', 'for', 'all', 'the', 'of', 'to', 'is', 'if', 'or', 'bit', 'nat', 'nats', 'out',
+    'subject', 's.t.'];
+  // 单位与固定写法
+  const UNITS = ['mW', 'μW', 'nW', 'kW', 'dBm', 'dBmW', 'dB', 'kbps', 'Mbps', 'Gbps', 'MHz', 'GHz', 'kHz', 'Hz', 'ms',
+    'μs', 'km', 'cm', 'mm', 'mAh', 'Wh', 'kJ', 'AoI'];
+  // 记号修正（写的是 structure() 之后的形态）
+  const TOKENS = [
+    ['Ps2', 'P_{s2}'], ['Ps1', 'P_{s1}'], ['Rp', 'R_p'], ['Ct', 'C_t'], ['xr', 'x_r'],
+    ['Pmax', 'P_{\\max}'], ['eps', '\\varepsilon'], ['epsilon', '\\varepsilon'], ['xbar', '\\bar{x}'],
+    ['P_{signal}', 'P_{\\mathrm{signal}}'], ['P_{noise}', 'P_{\\mathrm{noise}}'],
+    ['P_{in}', 'P_{\\mathrm{in}}'], ['P_{out}', 'P_{\\mathrm{out}}'],
+    ['d_{prime}', 'd^{\\prime}'],
+    ['a1', 'a_1'], ['a2', 'a_2'], ['CN', '\\mathcal{CN}'],
+    ['Rank', '\\operatorname{Rank}'], ['Tr', '\\operatorname{Tr}'],
+    // 正文里把下标写成紧凑形式：pT = p_T、hn = h_n、βn = β_n、xL = x_L、qmax = q_max
+    ['pT', 'p_{T}'], ['hn', 'h_{n}'], ['gn', 'g_{n}'], ['wn', 'w_{n}'], ['pn', 'p_{n}'],
+    ['nr', 'n_{r}'], ['xL', 'x_{L}'], ['xU', 'x_{U}'], ['βn', '\\beta_{n}'],
+    ['qmax', 'q_{\\max}'], ['xs1', 'x_{s1}'], ['xs2', 'x_{s2}'], ['yr1', 'y_{r1}'], ['yr2', 'y_{r2}'],
+    ['wi', 'w_{i}'], ['qn', 'q_{n}'], ['yd', 'y_{d}'], ['nd', 'n_{d}'],
+    ['hN', 'h_{N}'], ['Rt', 'R_{t}'], ['Rn', 'R_{n}'], ['wT', 'w_{T}'],
+    ['x_bar', '\\bar{x}'], ['a_prime', 'a^{\\prime}'], ['d_prime', 'd^{\\prime}'], ['αbar', '\\bar{\\alpha}']
+  ];
+  const FUNCS = [['log10', '\\log_{10}'], ['log2', '\\log_2'], ['sqrt', '\\sqrt'], ['sum', '\\sum'],
+    ['sup', '\\sup'], ['inf', '\\inf'], ['max', '\\max'], ['min', '\\min'], ['lim', '\\lim'],
+    ['exp', '\\exp'], ['log', '\\log'], ['ln', '\\ln'], ['arg', '\\arg'], ['det', '\\det'], ['Pr', '\\Pr']];
+  // 命令后紧跟 { 时，这个 { 是分组而不是集合括号
+  const GROUP_CMD = /\\(?:text|mathrm|mathbf|mathbb|mathcal|mathsf|mathit|operatorname|sqrt|frac|dfrac|tfrac|binom|overline|underline|widehat|widetilde|vec|hat|bar|tilde|dot|ddot|begin|end)\s*$/;
+  // 整句覆盖：自动转换会走样的，直接给 LaTeX
+  const OVERRIDES = {
+    'maximize f(x)  subject to  g(x) <= 0': '\\max_{x} f(x) \\quad \\text{s.t.} \\quad g(x) \\le 0',
+    'Pr(a <= h <= b) = integral of f(h) from a to b': '\\Pr(a \\le h \\le b) = \\int_{a}^{b} f(h)\\,\\mathrm{d}h',
+    '1 mW = 1000 μW;  1 W = 1000 mW = 1000000 μW': '1\\,\\mathrm{mW} = 1000\\,\\mu\\mathrm{W};\\quad 1\\,\\mathrm{W} = 1000\\,\\mathrm{mW} = 10^{6}\\,\\mu\\mathrm{W}',
+    '1 nat = 1 / ln2 = 1.44 bit': '1\\,\\mathrm{nat} = \\frac{1}{\\ln 2} = 1.44\\,\\mathrm{bit}'
+  };
+  // 分式扫描时遇到这些就停
+  const STOP = new Set(['+', '-', '=', '<', '>', ',', ';', ':', '/', '|', '!']);
+  const STOP_CMD = new Set(['\\cdot', '\\times', '\\sim', '\\le', '\\ge', '\\ne', '\\to', '\\in', '\\mid',
+    '\\dots', '\\Rightarrow', '\\approx', '\\equiv', '\\pm', '\\mp', '\\div', '\\ll', '\\gg']);
+  const MUL = new Set(['\\cdot', '\\times']); // 分子里乘号不算分隔（乘法优先于除法）
+  const QUANT = new Set(['\\sum', '\\max', '\\min', '\\sup', '\\inf', '\\lim', '\\prod', '\\arg', '\\operatorname']);
+  const TEXTY = /^\\(?:text|mathrm|mathsf|mathit|mathbb|mathcal|operatorname)$/;
+  const CJK = /[\u3000-\u303F\u3400-\u9FFF\uFF00-\uFFEF]/;
+
+  const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  function matchParen(s, open) {
+    let d = 0;
+    for (let i = open; i < s.length; i++) {
+      const c = s[i];
+      if (c === '\\') { i++; continue; }
+      if (c === '(' || c === '[' || c === '{') d++;
+      else if (c === ')' || c === ']' || c === '}') { d--; if (d === 0) return i; }
+    }
+    return -1;
+  }
+
+  // ---- 第 1 遍：结构（上下标、sqrt、括号分类、运算符、中文片段） ----
+  function structure(s) {
+    let out = '', i = 0;
+    const n = s.length, stack = [];
+    while (i < n) {
+      const c = s[i];
+      if (c === '\\') {
+        const m = /^\\[a-zA-Z]+/.exec(s.slice(i));
+        if (m) { out += m[0]; i += m[0].length; continue; }
+        out += s.slice(i, i + 2); i += 2; continue;
+      }
+      if (c === '^' || c === '_') {
+        out += c; i++;
+        let j = i; while (j < n && s[j] === ' ') j++;
+        if (s[j] === '(') {
+          const end = matchParen(s, j);
+          if (end > 0) { out += '{' + structure(s.slice(j + 1, end)) + '}'; i = end + 1; continue; }
+        }
+        if (s[j] === '{') { stack.push('g'); out += '{'; i = j + 1; continue; }
+        const m2 = /^[A-Za-z0-9]{2,}/.exec(s.slice(j));
+        if (m2) { out += '{' + m2[0] + '}'; i = j + m2[0].length; continue; }
+        continue;
+      }
+      if (s.startsWith('sqrt', i) && /^\s*\(/.test(s.slice(i + 4))) {
+        const open = s.indexOf('(', i + 4), end = matchParen(s, open);
+        if (end > 0) { out += '\\sqrt{' + structure(s.slice(open + 1, end)) + '}'; i = end + 1; continue; }
+      }
+      if (c === '{') {
+        const prev = out.replace(/\s+$/, '');
+        const g = /[\^_]$/.test(prev) || GROUP_CMD.test(prev);
+        stack.push(g ? 'g' : 'l');
+        out += g ? '{' : '\\{';
+        i++; continue;
+      }
+      if (c === '}') { const k = stack.pop(); out += k === 'g' ? '}' : '\\}'; i++; continue; }
+      if (s.startsWith('||', i)) { out += '\\|'; i += 2; continue; }
+      if (c === '|') { out += ' \\mid '; i++; continue; }
+      if (s.startsWith('<=', i)) { out += ' \\le '; i += 2; continue; }
+      if (s.startsWith('>=', i)) { out += ' \\ge '; i += 2; continue; }
+      if (s.startsWith('!=', i)) { out += ' \\ne '; i += 2; continue; }
+      if (s.startsWith('->', i)) { out += ' \\to '; i += 2; continue; }
+      if (s.startsWith('=>', i)) { out += ' \\Rightarrow '; i += 2; continue; }
+      if (s.startsWith('...', i)) { out += ' \\dots '; i += 3; continue; }
+      if (s.startsWith('..', i)) { out += ' \\dots '; i += 2; continue; }
+      if (c === '…') { out += ' \\dots '; i++; continue; }
+      if (c === '·') { out += ' \\cdot '; i++; continue; }
+      if (c === '×') { out += ' \\times '; i++; continue; }
+      if (c === '−') { out += '-'; i++; continue; }
+      if (c === '~') { out += ' \\sim '; i++; continue; }
+      if (c === '*') { out += ' \\cdot '; i++; continue; }
+      if (CJK.test(c)) {
+        let j = i; while (j < n && CJK.test(s[j])) j++;
+        out += '\\text{' + s.slice(i, j) + '}';
+        i = j; continue;
+      }
+      out += c; i++;
+    }
+    return out;
+  }
+
+  // ---- 第 2 遍：记号、单位、缩写、英文词、希腊字母、函数 ----
+  function names(s) {
+    const keep = [];
+    const put = (str) => { keep.push(str); return '\u0001' + (keep.length - 1) + '\u0001'; };
+    const wrap = (re, fn) => { s = s.replace(re, (...a) => put(fn(...a))); };
+
+    UNITS.forEach((u) => wrap(new RegExp('(?<![A-Za-z\\\\])' + esc(u) + '(?![A-Za-z])', 'g'), () => '\\mathrm{' + u + '}'));
+    // 数字后面的瓦特（1 W、0.000000001 W）：W 单字母不在 UNITS 里，单独处理
+    wrap(/(\d)\s+W(?![A-Za-z])/g, (m, d) => d + '\\,\\mathrm{W}');
+    TOKENS.forEach(([a, b]) => wrap(new RegExp('(?<![A-Za-z\\\\])' + esc(a) + '(?![A-Za-z])', 'g'), () => b));
+    wrap(/(?<![A-Za-z\\])([A-Z]{2,}[0-9]*)(?![A-Za-z])/g, (m, a) => '\\mathrm{' + a + '}');
+    WORDS.forEach((w) => wrap(new RegExp('(?<![A-Za-z\\\\])' + esc(w) + '(?![A-Za-z])', 'g'), () => '\\text{' + w + '}'));
+
+    // Unicode 希腊字母 -> 命令
+    s = s.replace(/[\u0370-\u03FF]/g, (ch) => (UNI[ch] ? '\\' + UNI[ch] : ch));
+    // 希腊字母名 -> 命令
+    GREEK.forEach((g) => { s = s.replace(new RegExp('(?<![A-Za-z\\\\])' + g + '(?![A-Za-z])', 'g'), '\\' + g); });
+    // 希腊字母后面的数字/字母 -> 上标/下标（σ2r -> \sigma_{r}^{2}，γp -> \gamma_p，αmax -> \alpha_{\max}）
+    // 后面紧跟 ( 的字母不当下标：αF(α) 是乘积，不是 α_F
+    const gk = '(\\\\(?:' + GREEK.join('|') + '))';
+    s = s.replace(new RegExp(gk + '(max|min|avg)(?![A-Za-z])', 'g'), '$1_{\\$2}');
+    s = s.replace(new RegExp(gk + '(\\d+)([a-zA-Z])(?![a-zA-Z0-9(])', 'g'), '$1_{$3}^{$2}');
+    s = s.replace(new RegExp(gk + '(\\d+)(?![a-zA-Z0-9])', 'g'), '$1^{$2}');
+    s = s.replace(new RegExp(gk + '([a-zA-Z])(?![a-zA-Z0-9(])', 'g'), '$1_{$2}');
+    // 没当成下标的字母要紧跟希腊命令时补一个空格，否则 \alphaF 会被 KaTeX 当成未知命令
+    s = s.replace(new RegExp(gk + '(?=[a-zA-Z])', 'g'), '$1 ');
+    // 函数名
+    FUNCS.forEach(([a, b]) => { s = s.replace(new RegExp('(?<![A-Za-z\\\\])' + esc(a) + '(?![A-Za-z])', 'g'), b); });
+    s = s.replace(/\\ln(?=\d)/g, '\\ln ');
+    // 单字母变量后面的数字 -> 下标：h1 -> h_{1}、t0 -> t_{0}、w2 -> w_{2}（log2 之类已被函数名规则处理）
+    s = s.replace(/(?<![A-Za-z\\])([A-Za-z])(\d+)(?![A-Za-z])/g, '$1_{$2}');
+    // 期望 E[...] / E{...}
+    s = s.replace(/(?<![A-Za-z\\])E\[/g, '\\mathbb{E}[');
+    s = s.replace(/(?<![A-Za-z\\])E\\\{/g, '\\mathbb{E}\\{');
+    // 属于（两侧都要有空白，避免把 P_{in} 里的 in 换掉）
+    s = s.replace(/(^|[\s)\]}])in(?=\s)/g, '$1\\in');
+    // 转置 / 共轭
+    s = s.replace(/\^T(?![A-Za-z])/g, '^{\\mathsf{T}}');
+    s = s.replace(/\^H(?![A-Za-z])/g, '^{\\mathsf{H}}');
+    // 还原被保护的片段
+    return s.replace(/\u0001(\d+)\u0001/g, (m, i) => keep[+i]);
+  }
+
+  // ---- 第 3 遍：a / b -> \frac{a}{b} ----
+  function tokens(s) {
+    const t = [];
+    for (let i = 0; i < s.length;) {
+      if (s[i] === '\\') {
+        const m = /^\\[a-zA-Z]+/.exec(s.slice(i));
+        if (m) {
+          const cmd = m[0];
+          let j = i + cmd.length;
+          while (j < s.length && s[j] === ' ') j++;
+          const two = cmd === '\\frac' || cmd === '\\dfrac' || cmd === '\\tfrac' || cmd === '\\binom';
+          if (s[j] === '{' && (TEXTY.test(cmd) || two)) {
+            const e1 = matchParen(s, j);
+            if (e1 > 0) {
+              let v = cmd + '{' + s.slice(j + 1, e1) + '}', end = e1 + 1;
+              if (two) {
+                let k = end; while (k < s.length && s[k] === ' ') k++;
+                if (s[k] === '{') {
+                  const e2 = matchParen(s, k);
+                  if (e2 > 0) { v += '{' + s.slice(k + 1, e2) + '}'; end = e2 + 1; }
+                }
+              }
+              t.push({ k: 'grp', v: v, cjk: CJK.test(v) });
+              i = end; continue;
+            }
+          }
+          t.push({ k: 'cmd', v: cmd }); i += cmd.length; continue;
+        }
+        t.push({ k: 'esc', v: s.slice(i, i + 2) }); i += 2; continue;
+      }
+      t.push({ k: 'ch', v: s[i] }); i++;
+    }
+    return t;
+  }
+  function stripParen(s) {
+    const t = s.trim();
+    if (t[0] === '(' && matchParen(t, 0) === t.length - 1) return t.slice(1, -1).trim();
+    return t;
+  }
+  const isSubNext = (o) => o && o.k === 'ch' && (o.v === '_' || o.v === '^');
+  // 只有 \{ \} \( \) \[ \] 这类转义括号参与配对；\| 之类的转义符不算分隔
+  const brk = (o) => (o.k === 'esc' ? ('{}()[]'.indexOf(o.v[1]) >= 0 ? o.v[1] : '') : (o.k === 'ch' ? o.v : ''));
+  const stopNum = (v) => STOP_CMD.has(v) && !MUL.has(v);
+  // 量词后面的下标组要整块跳过：\max_{N,M} 不属于分子
+  function subEnd(out, a) {
+    let k = a + 1;
+    if (!isSubNext(out[k])) return k;
+    k++;
+    if (out[k] && out[k].k === 'ch' && out[k].v === '{') {
+      let dd = 0;
+      while (k < out.length) {
+        const v = out[k].v;
+        if (v === '{') dd++;
+        else if (v === '}') { dd--; if (dd === 0) { k++; break; } }
+        k++;
+      }
+      return k;
+    }
+    // 裸下标（structure() 对单个字符不加花括号）：\sum_n 的 n 也要跳过，否则分式会把 n 抢走
+    if (out[k]) k++;
+    return k;
+  }
+  function frac(s, depth) {
+    if (depth > 6) return s;
+    const t = tokens(s), out = [];
+    for (let i = 0; i < t.length; i++) {
+      const tk = t[i];
+      if (tk.k === 'ch' && tk.v === '/') {
+        // 分子：从 / 往回扫
+        let a = out.length - 1, d = 0, start = 0, hit = false;
+        for (; a >= 0; a--) {
+          const o = out[a], have = a < out.length - 1, v = brk(o);
+          if (o.k === 'ch' || o.k === 'esc') {
+            if (v === '}') d++;
+            else if (v === '{') { if (d === 0) { start = a + 1; hit = true; break; } d--; }
+            else if (v === ')' || v === ']') d++;
+            else if (v === '(' || v === '[') { if (d === 0) { start = a + 1; hit = true; break; } d--; }
+            else if (d === 0 && have && (STOP.has(v) || CJK.test(v))) { start = a + 1; hit = true; break; }
+          } else if (o.k === 'grp') {
+            if (d === 0 && have && o.cjk) { start = a + 1; hit = true; break; }
+          } else if (o.k === 'cmd' && d === 0 && have) {
+            if (stopNum(o.v)) { start = a + 1; hit = true; break; }
+            if (QUANT.has(o.v) && isSubNext(out[a + 1])) { start = subEnd(out, a); hit = true; break; }
+          }
+        }
+        if (!hit) start = 0;
+        // 分母：从 / 往后扫
+        let b = i + 1, d2 = 0;
+        for (; b < t.length; b++) {
+          const o = t[b], have = b > i + 1, v = brk(o);
+          if (o.k === 'ch' || o.k === 'esc') {
+            if (v === '{' || v === '(' || v === '[') d2++;
+            else if (v === '}' || v === ')' || v === ']') { if (d2 === 0) break; d2--; }
+            else if (d2 === 0 && have && (STOP.has(v) || CJK.test(v))) break;
+          } else if (o.k === 'grp') {
+            if (d2 === 0 && have && o.cjk) break;
+          } else if (o.k === 'cmd' && d2 === 0 && have) {
+            if (STOP_CMD.has(o.v)) break;
+          }
+        }
+        const num = out.slice(start).map((x) => x.v).join('').trim();
+        const den = t.slice(i + 1, b).map((x) => x.v).join('').trim();
+        if (num && den) {
+          out.length = start;
+          out.push({
+            k: 'grp', cjk: false,
+            v: '\\frac{' + frac(stripParen(num), depth + 1) + '}{' + frac(stripParen(den), depth + 1) + '}'
+          });
+          i = b - 1;
+          continue;
+        }
+      }
+      out.push(tk);
+    }
+    return out.map((x) => x.v).join('');
+  }
+
+  function texNorm(src) {
+    let s = String(src == null ? '' : src).trim();
+    if (!s) return '';
+    if (OVERRIDES[s]) return OVERRIDES[s];
+    // 下标范围 a..b -> 上下限
+    s = s.replace(/_\{\s*([^{}]*?)\s*=\s*([^{}]*?)\s*\.\.\s*([^{}]*?)\s*\}/g, '_{$1=$2}^{$3}');
+    // 星号上标：V*_i -> V^{\ast}_{i}，N_i* -> N_i^{\ast}
+    s = s.replace(/([A-Za-z])\*_([A-Za-z0-9]+)/g, '$1^{\\ast}_{$2}');
+    s = s.replace(/(_\{?[A-Za-z0-9,]+\}?)\*(?=\s*[=;,)\}]|\s*$)/g, '$1^{\\ast}');
+    // h* = ... 这类「字母紧贴星号、后面跟等号或行尾」也是上标，不是乘号
+    s = s.replace(/([A-Za-z])\*(?=\s*[=;,)\}]|\s*$)/g, '$1^{\\ast}');
+    // 积分与无穷
+    s = s.replace(/\bintegral_/g, '\\int_');
+    s = s.replace(/\^inf(?![a-zA-Z])/g, '^{\\infty}');
+    s = s.replace(/([\)\}])\s+d\s+([a-zA-Z])/g, '$1\\,\\mathrm{d}$2');
+    // max over ... -> \max_{...}
+    s = s.replace(/max over N,\s*M\s*:/g, '\\max_{N,M}');
+    s = s.replace(/max over i of \{/g, '\\max_{i} \\{');
+    // 复合下标：βn_UY -> β_{n,UY}、βn_UZ1 -> β_{n,UZ1}（先合并，否则会变成两个下标）
+    s = s.replace(/βn_([A-Za-z0-9]+)/g, 'β_{n,$1}');
+    s = structure(s);
+    s = names(s);
+    // 列表编号 (i) (ii) (iii) 后面跟着公式：编号要竖排，不能进数学体
+    s = s.replace(/\((i|ii|iii|iv|v|vi|vii|viii|ix|x)\)(?=\s+[A-Za-z\\])/g, '\\text{($1)}');
+    s = frac(s, 0);
+    return s.replace(/\s{2,}/g, ' ').trim();
+  }
+
+  // 什么时候值得交给 KaTeX：中文句子（不是公式）或者根本没有数学记号，就按普通文本排
+  const CJK_TEST = /[\u3000-\u303F\u3400-\u9FFF\uFF00-\uFFEF]/;
+  const CJK_ALL = /[\u3000-\u303F\u3400-\u9FFF\uFF00-\uFFEF]/g;
+  const MATH_RE = /[=<>^_\\]|sqrt|log|ln|sum|min|max|sup|Pr\(|E[\[{]/;
+  // 去掉结尾的「（式 5-3）」「（第 3、5 章的写法）」这类括注，只看正文
+  function stripNote(t) {
+    if (!/[）)]\s*$/.test(t)) return t;
+    let d = 0;
+    for (let i = t.length - 1; i >= 0; i--) {
+      const c = t[i];
+      if (c === '）' || c === ')') d++;
+      else if (c === '（' || c === '(') {
+        d--;
+        if (d === 0) {
+          const inner = t.slice(i + 1, t.length - 1);
+          return /[\u4e00-\u9fff]|式/.test(inner) ? t.slice(0, i).trim() : t;
+        }
+      }
+    }
+    return t;
+  }
+  function looksMath(s) {
+    const t = String(s == null ? '' : s);
+    const cjk = (t.match(CJK_ALL) || []).length;
+    if (!cjk) return MATH_RE.test(t);
+    // 描述性箭头（发射机 4 W，距离 15 m → 可收集 5.5 μW）说明这是说明文字，不是公式
+    if (/[→←⇒⇔↔]/.test(t)) return false;
+    if (/。/.test(t)) return false; // 有句号就是句子
+    const core = stripNote(t) || t;
+    // 「标签：公式」——冒号后面全是数学，按公式排（第 2 章接收信号模型： y = h * sqrt(P) * x + n）
+    const m = /^[^\n]*?[：:]\s*(.+)$/.exec(core);
+    if (m && !CJK_TEST.test(m[1])) return MATH_RE.test(m[1]);
+    // 统计「不是标签」的中文。标签 = 紧跟在 = : ; ， 、 前面的那一段
+    //   发射信号 = w * xr ; 发射功率 = ||w||^2   -> 三段都是标签，按公式排
+    //   鲁棒中断容量 = 在满足均值 m 与协方差 C 的所有分布中…  -> 大段中文不是标签，按文本排
+    let free = 0;
+    core.replace(/[\u3000-\u303F\u3400-\u9FFF\uFF00-\uFFEF]+/g, function (run, at) {
+      const nx = (/^\s*(.)/.exec(core.slice(at + run.length)) || ['', ''])[1];
+      if (!/^[=:;：；，、]$/.test(nx)) free += run.length;
+      return run;
+    });
+    if (cjk / t.length > 0.5) return false;
+    if (free >= 12) return false;
+    return MATH_RE.test(t);
+  }
+
+  const api = { texNorm, looksMath, GREEK, UNITS, WORDS, TOKENS, FUNCS, OVERRIDES };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else { root.texNorm = texNorm; root.looksMath = looksMath; root.TEX = api; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* TEXNORM-END */</script>
 <script>
+// 数学公式：ASCII 伪公式 -> texNorm -> KaTeX；KaTeX 没加载、不是数学式或转换失败时退回纯文本块
+function tex(src) {
+  const s = String(src == null ? '' : src);
+  if (window.katex && window.texNorm && window.looksMath && window.looksMath(s)) {
+    try {
+      return '<div class="f tex">' + katex.renderToString(texNorm(s),
+        { displayMode: true, output: 'html', throwOnError: false, strict: false, trust: false }) + '</div>';
+    } catch (e) { console.warn('[tex] 渲染失败：', s, e); }
+  }
+  return '<div class="f">' + esc(s) + '</div>';
+}
+// ===== 行内公式 =====
+// 句子里的数学片段（如 w_i >= 0）也交给 KaTeX 排版。原文保留在隐藏节点里，
+// 这样荧光笔的偏移量、术语标记、搜索仍然按原文工作。
+const IM_ALLOW = /[A-Za-z0-9_^{}()\[\]|.,+\-*/=<>~!:'"\\ \u00A0\u00B5\u00B7\u00D7\u2212\u0370-\u03FF\u2026\u2211\u221E\u2208\u2264\u2265\u2260]/;
+const IM_BREAK = /[\u3000-\u303F\u3400-\u9FFF\uFF00-\uFFEF\u2014\u2018\u2019\u201C\u201D\u3001\u3002\uFF1A\uFF1B\uFF0C\uFF08\uFF09]/;
+const IM_CJK = /[\u3400-\u9FFF]/;
+const IM_EXCLUDE = [
+  /^\d+(\.\d+)?\s*(mW|μW|kW|W|dBm|dB|kbps|Mbps|Gbps|MHz|GHz|kHz|Hz|ms|km|cm|mm|mAh|Wh|kJ|m|s|bit|nat|次|台|页|章|节|倍|%|元|年|月|日)$/,
+  /^\d+([.\-–]\d+)+$/,          // 6-2、2.4、802.15.4
+  /^\d{4}$/,                    // 2020
+  /^v?\d+(\.\d+)+$/,            // v1.2.3
+  /^[A-Za-z]{1,4}[- ]?\d+(\.\d+)*$/ // Wi-Fi 6、IEEE 802.11
+];
+let IM_KNOWN = null;
+function imKnown() {
+  if (IM_KNOWN) return IM_KNOWN;
+  const T = window.TEX || {};
+  const s = new Set([].concat(T.GREEK || [], (T.FUNCS || []).map(x => x[0]), T.UNITS || [], T.WORDS || [],
+    (T.TOKENS || []).map(x => x[0]),
+    ['s.t.', 'eps', 'epsilon', 'Rank', 'Tr', 'CN', 'subject', 'ln2', 'nats', 'out', 'dBmW', 'bar', 'prime', 'qmax']));
+  return (IM_KNOWN = s);
+}
+// 片段里的「词」：小写开头且长度 >= 3 的英文词必须认识，否则整段不当公式
+function imBadWord(span) {
+  const K = imKnown(), re = /[A-Za-z][A-Za-z0-9']*/g;
+  let m;
+  while ((m = re.exec(span))) {
+    const w = m[0];
+    if (K.has(w)) continue;
+    if (/^[A-Z][A-Z0-9]*$/.test(w)) continue;      // 全大写缩写（SNR、CSI、MEC）
+    if (/^[A-Za-z]$/.test(w)) continue;            // 单字母变量
+    if (/^[A-Za-z][0-9]*$/.test(w)) continue;      // t1、s2
+    if (/^[A-Za-z]{1,2}[0-9]+$/.test(w)) continue; // xs1、yr2
+    if (w.length >= 3) return w;
+  }
+  return null;
+}
+function imBalanced(s) {
+  const st = [];
+  for (const c of s) {
+    if (c === '(' || c === '[' || c === '{') st.push(c);
+    else if (c === ')' || c === ']' || c === '}') {
+      const o = st.pop();
+      if (!o || (c === ')' && o !== '(') || (c === ']' && o !== '[') || (c === '}' && o !== '{')) return false;
+    }
+  }
+  return st.length === 0;
+}
+// 强信号：至少命中一个才当公式（希腊字母单独出现不算，那只是单位或字母名）
+function imStrong(span) {
+  if (/^(log2|log10)$/.test(span)) return true;          // 句子里单说的 log2 也要排成 log₂
+  if (/[=<>~]/.test(span) && /[A-Za-z0-9]/.test(span)) return true;
+  if (/[_^]/.test(span) && /[A-Za-z0-9]/.test(span)) return true;
+  if (/\|\|/.test(span)) return true;
+  if (/[A-Za-z0-9_]\s*\*\s*[A-Za-z0-9_(\\[]/.test(span)) return true;
+  if (/(?:^|[^A-Za-z\\])(log10|log2|log|ln|sqrt|exp|sum|max|min|sup|inf|Pr|arg|det)\s*[\(\[{]/.test(span)) return true;
+  if (/(?:^|[^A-Za-z\\])E\s*[\[{]/.test(span)) return true;
+  if (/^[A-Za-z][A-Za-z0-9_]{0,3}\([^()]*\)$/.test(span)) return true;
+  if (/(?:^|[^A-Za-z0-9])[A-Za-z](?:_\{?[A-Za-z0-9,]+\}?)?\s*\/\s*[A-Za-z](?:_\{?[A-Za-z0-9,]+\}?)?(?:$|[^A-Za-z0-9])/.test(span)) return true;
+  return false;
+}
+function imTrim(s, a, b) {
+  let i = a, j = b;
+  const isOpen = c => c === '(' || c === '[' || c === '{';
+  const isClose = c => c === ')' || c === ']' || c === '}';
+  for (;;) {
+    while (i < j && /\s/.test(s[i])) i++;
+    while (j > i && /\s/.test(s[j - 1])) j--;
+    if (i >= j) break;
+    const c = s[i], d = s[j - 1];
+    let moved = false;
+    const signHead = (c === '-' || c === '+') && /[A-Za-z0-9(]/.test(s[i + 1] || '');
+    if (',;:=~!<>/'.includes(c) || (c === '*' && !signHead) || (c === '.' && s[i + 1] !== '.')) { i++; moved = true; }
+    if (c === '-' || c === '+') { if (!signHead) { i++; moved = true; } }
+    if (',;:+-*/=~!<>.('.includes(d) && !(/s\.t\.$/.test(s.slice(i, j)))) { j--; moved = true; }
+    if (!moved) break;
+  }
+  for (;;) {
+    if (i < j && isOpen(s[i]) && !imBalanced(s.slice(i, j))) { i++; continue; }
+    if (i < j && isClose(s[j - 1]) && !imBalanced(s.slice(i, j))) { j--; continue; }
+    break;
+  }
+  while (j > i && s[j - 1] === '.' && !/s\.t\.$/.test(s.slice(i, j))) j--;
+  while (i < j && /\s/.test(s[i])) i++;
+  while (j > i && /\s/.test(s[j - 1])) j--;
+  return [i, j];
+}
+// 找出文本里应该按公式排版的片段，返回 [{s, e}]
+function imSpans(text) {
+  const out = [], n = text.length;
+  let i = 0;
+  while (i < n) {
+    if (IM_BREAK.test(text[i]) || !IM_ALLOW.test(text[i])) { i++; continue; }
+    let j = i, depth = 0;
+    while (j < n) {
+      const c = text[j];
+      if (IM_ALLOW.test(c) && !IM_BREAK.test(c)) {
+        if (c === '(' || c === '[' || c === '{') depth++;
+        else if (c === ')' || c === ']' || c === '}') depth--;
+        j++; continue;
+      }
+      // 中文占位：在括号里、到配对闭括号之间不再有中文且不太长时并入
+      // （Pr(事件) <= ε、max{ R | 条件 }、E[·|已知信息]）
+      if (depth > 0 && IM_CJK.test(c)) {
+        let k = j; while (k < n && IM_CJK.test(text[k])) k++;
+        let m = k, d2 = depth, ok = false;
+        while (m < n && m - k <= 24) {
+          const ch = text[m];
+          if (IM_CJK.test(ch)) break;
+          if (ch === '(' || ch === '[' || ch === '{') d2++;
+          else if (ch === ')' || ch === ']' || ch === '}') { d2--; if (d2 < depth) { ok = true; break; } }
+          m++;
+        }
+        if (ok) { j = k; continue; }
+      }
+      break;
+    }
+    // 这一段 ASCII 里再按「句号+空格+大写」切开
+    const seg = text.slice(i, j), cuts = [], re = /\.\s+(?=[A-Z])/g;
+    let m;
+    while ((m = re.exec(seg))) cuts.push([m.index + 1, m.index + m[0].length]);
+    let start = 0;
+    const pieces = [];
+    cuts.forEach(([cs, ce]) => { pieces.push([start, cs]); start = ce; });
+    pieces.push([start, seg.length]);
+    pieces.forEach(([a, b]) => {
+      const [x, y] = imTrim(seg, a, b);
+      if (y - x < 2) return;
+      const span = seg.slice(x, y);
+      if (span.length > 120) return;
+      if (!imBalanced(span)) return;
+      if (IM_EXCLUDE.some(r => r.test(span)) && !/^(log2|log10)$/.test(span)) return;
+      if (imBadWord(span)) return;
+      if (!imStrong(span)) return;
+      if (out.length && out[out.length - 1].e > i + x) return; // 不与上一段重叠
+      out.push({ s: i + x, e: i + y });
+    });
+    i = Math.max(j, i + 1);
+  }
+  return out;
+}
+// 文本 -> HTML：公式片段换成 KaTeX，其余照常转义
+function inlineMath(src) {
+  const s = String(src == null ? '' : src);
+  if (!s || !window.katex || !window.texNorm) return esc(s);
+  let spans;
+  try { spans = imSpans(s); } catch (e) { return esc(s); }
+  if (!spans.length) return esc(s);
+  let out = '', last = 0;
+  spans.forEach(sp => {
+    if (sp.s < last) return;
+    const raw = s.slice(sp.s, sp.e);
+    let html;
+    try {
+      html = katex.renderToString(texNorm(raw),
+        { displayMode: false, output: 'html', throwOnError: true, strict: false, trust: false });
+    } catch (e) { return; } // 转换失败就保留纯文本
+    if (!html) return;
+    out += esc(s.slice(last, sp.s));
+    out += '<span class="im"><span class="im-raw">' + esc(raw) + '</span><span class="im-tex" aria-hidden="true">' + html + '</span></span>';
+    last = sp.e;
+  });
+  out += esc(s.slice(last));
+  return out;
+}
+/* 行内公式比所在段落还宽时，改成单独一行 + 横向滚动，避免把页面撑宽 */
+function imFit() {
+  const host = document.getElementById('main');
+  if (!host) return;
+  host.querySelectorAll('.im').forEach(im => {
+    im.classList.remove('im-wide');
+    const tex = im.querySelector('.im-tex');
+    if (!tex) return;
+    const box = im.closest('p,li,h3,div') || im.parentNode;
+    const avail = box ? box.clientWidth : 0;
+    if (!avail) return;
+    if (tex.getBoundingClientRect().width > avail + 1) im.classList.add('im-wide');
+  });
+}
+let imFitT = 0;
+function imFitSoon() { clearTimeout(imFitT); imFitT = setTimeout(imFit, 150); }
 const KEY = 'study.v1';
 const S = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })();
 S.done = S.done || {}; S.note = S.note || {}; S.ans = S.ans || {}; S.src = S.src || [];
@@ -440,7 +1035,7 @@ const save = () => {
 // 给旧重点补上稳定 id 和修改时间：两台设备按同样的坐标算出来的 id 相同，合并时不会重复
 Object.keys(S.hl).forEach(pid => (S.hl[pid] || []).forEach(m => { if (!m.id) m.id = hlId(m); if (!m.u) m.u = 1; }));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const para = s => String(s).split('\n').map(x => `<p>${esc(x)}</p>`).join('');
+const para = s => String(s).split('\n').map(x => `<p>${inlineMath(x)}</p>`).join('');
 S.src.forEach(src => { try { new Function(src)(); } catch (e) { console.warn(e); } });
 // 同一个课程 id 只保留一份：知识点按 id 去重，保留内容更完整的那一版
 // （旧存档里如果存过老数据文件，重新执行后会产生重复课程，这里兜底合并）
@@ -708,29 +1303,52 @@ function gsearch(v) { gq = v; $('dlist').innerHTML = dictList(course()); paintMa
 
 function termInner(t) {
   let h = `<div class="term-h"><b>${esc(t.t)}</b>${t.en ? `<span class="en">${esc(t.en)}</span>` : ''}</div>${para(t.explain)}`;
-  if (t.analogy) h += `<p><b>类比：</b>${esc(t.analogy)}</p>`;
-  if (t.formula) h += `<div class="f">${esc(t.formula)}</div>`;
-  if (t.inPaper) h += `<p class="cite">${ico('book')}论文里：${esc(t.inPaper)}</p>`;
-  if (t.pitfall) h += `<p class="pit">${ico('alert')}<span><b>常见误解：</b>${esc(t.pitfall)}</span></p>`;
+  if (t.analogy) h += `<p><b>类比：</b>${inlineMath(t.analogy)}</p>`;
+  if (t.formula) h += tex(t.formula);
+  if (t.inPaper) h += `<p class="cite">${ico('book')}论文里：${inlineMath(t.inPaper)}</p>`;
+  if (t.pitfall) h += `<p class="pit">${ico('alert')}<span><b>常见误解：</b>${inlineMath(t.pitfall)}</span></p>`;
   return h;
 }
 function termHTML(t) { return `<div class="term">${termInner(t)}</div>`; }
+// 概念分组：同名或只差括号的术语算同一个概念（「信息年龄」与「信息年龄（AoI）」）
+function conceptKey(t) { return String(t.t || '').replace(/（[^）]*）/g, '').trim().toLowerCase(); }
+function conceptGroups(c) {
+  const all = [];
+  flat(c).forEach(([p], pi) => (p.terms || []).forEach(t => all.push({ t, p, pi, i: all.length })));
+  const map = new Map();
+  all.forEach(x => { const k = conceptKey(x.t); if (!map.has(k)) map.set(k, []); map.get(k).push(x); });
+  return { all, map };
+}
+function secNo(p) { const m = String(p.title || '').match(/^\s*(\d+)/); return m ? `第 ${m[1]} 节` : esc(p.title || ''); }
 function dictList(c) {
   const q = gq.trim().toLowerCase();
-  let items = flat(c).flatMap(([p], pi) => (p.terms || []).map(t => ({ t, p, pi })));
-  const total = items.length;
-  if (q) items = items.filter(x => (x.t.t + (x.t.en || '') + x.t.explain).toLowerCase().includes(q));
+  const { all, map } = conceptGroups(c);
+  const total = all.length, concepts = map.size;
   const list = flat(c), order = termOrder(c);
-  if (gsort === 'appear') {
-    items = items.map((x, i) => ({ x, i, at: order.pos.has(x.t.t) ? order.pos.get(x.t.t) : Infinity }))
-      .sort((a, b) => a.at - b.at || a.i - b.i).map(o => o.x);
-  }
-  if (!items.length) return `<p class="empty">没有匹配的术语。换个关键词试试，例如“中断容量”“CSI”“凸”。</p>`;
-  return items.map(x => {
-    const fp = gsort === 'appear' && order.where.has(x.t.t) ? list[order.where.get(x.t.t)] : null;
-    const extra = fp && fp[0].id !== x.p.id ? ` · 首次出现：${esc(fp[0].title)}` : '';
-    return `<div class="term">${termInner(x.t)}<p class="cite">${ico('book')}出自：${esc(x.p.title)}${extra}</p></div>`;
-  }).join('') + `<p class="count">显示 ${items.length} / ${total} 个术语</p>`;
+  let cards = Array.from(map.values()).map((xs, i) => {
+    let at = Infinity, wi = -1;
+    xs.forEach(x => { const p = order.pos.has(x.t.t) ? order.pos.get(x.t.t) : Infinity; if (p < at) { at = p; wi = order.where.has(x.t.t) ? order.where.get(x.t.t) : -1; } });
+    let primary = xs[0];
+    xs.forEach(x => { if (String(x.t.explain || '').length > String(primary.t.explain || '').length) primary = x; });
+    return { xs, primary, at, wi, i };
+  });
+  if (q) cards = cards.filter(g => g.xs.some(x => (x.t.t + (x.t.en || '') + x.t.explain).toLowerCase().includes(q)));
+  if (gsort === 'appear') cards = cards.slice().sort((a, b) => a.at - b.at || a.i - b.i);
+  else cards = cards.slice().sort((a, b) => a.primary.i - b.primary.i);
+  if (!cards.length) return `<p class="empty">没有匹配的术语。换个关键词试试，例如“中断容量”“CSI”“凸”。</p>`;
+  return cards.map(g => {
+    const fp = gsort === 'appear' && g.wi >= 0 ? list[g.wi] : null;
+    const extra = fp && fp[0].id !== g.primary.p.id ? ` · 首次出现：${esc(fp[0].title)}` : '';
+    const others = g.xs.filter(x => x !== g.primary);
+    let h = `<div class="term" data-keys="${esc(g.xs.map(x => x.t.t).join('|'))}">${termInner(g.primary.t)}`
+      + `<p class="cite">${ico('book')}出自：${esc(g.primary.p.title)}${extra}</p>`;
+    if (others.length) {
+      h += `<details class="term-more"><summary>${ico('chevron')}<span>另有 ${others.length} 条同义条目（${others.map(x => secNo(x.p)).join('、')}）</span></summary>`
+        + others.map(x => `<div class="term sub">${termInner(x.t)}<p class="cite">${ico('book')}出自：${esc(x.p.title)}</p></div>`).join('')
+        + `</details>`;
+    }
+    return h + '</div>';
+  }).join('') + `<p class="count">显示 ${cards.length} / ${concepts} 个概念${total > concepts ? `（${total} 条术语里 ${total - concepts} 条同义，已并入卡片）` : ''}</p>`;
 }
 function sortHTML() {
   return `<div class="dsort" id="dsort"><span>排序</span>`
@@ -794,9 +1412,9 @@ function renderInner() {
   }
 
   if (view === 'dict') {
-    const n = list.reduce((a, [p]) => a + (p.terms || []).length, 0);
+    const gs = conceptGroups(c), n = gs.all.length, nc = gs.map.size;
     $('main').innerHTML = `<div class="col">${backbarHTML()}<h1>术语词典</h1>`
-      + `<p class="lede">共 ${n} 个专业名词，来自全部知识点。输入关键词可以筛选（中文名、英文名或解释里的任意词都能搜）。选中任意一段文字就能用荧光笔画重点，画法和正文一样。</p>`
+      + `<p class="lede">共 ${nc} 个概念、${n} 条术语，来自全部知识点；同义或只差括号的条目已合并成一张卡片，其余收在卡片底部的「同义条目」里。输入关键词可以筛选（中文名、英文名或解释里的任意词都能搜）。选中任意一段文字就能用荧光笔画重点，画法和正文一样。</p>`
       + sortHTML()
       + `<input id="q" type="search" value="${esc(gq)}" oninput="gsearch(this.value)" placeholder="例如：中断容量 / CSI / 凸" aria-label="搜索术语">`
       + `<div id="dlist">${dictList(c)}</div></div>`;
@@ -848,9 +1466,9 @@ function renderInner() {
   if (prereq.length) {
     b += `<h2 id="s-pre">前置知识（先弄懂这些，再看正文）<span class="n">${prereq.length}</span></h2>`;
     prereq.forEach(q => {
-      b += `<details open class="pre"><summary>${ico('chevron')}<span>${esc(q.name)}</span></summary><div class="prebody">`
-        + `<p><b>为什么需要：</b>${esc(q.why)}</p>${para(q.explain)}`
-        + `<p><b>学到什么程度就够：</b>${esc(q.level)}</p>`
+      b += `<details open class="pre"><summary>${ico('chevron')}<span>${inlineMath(q.name)}</span></summary><div class="prebody">`
+        + `<p><b>为什么需要：</b>${inlineMath(q.why)}</p>${para(q.explain)}`
+        + `<p><b>学到什么程度就够：</b>${inlineMath(q.level)}</p>`
         + `<p class="chips"><span class="chip">${ico('book')}对应课程：${esc(q.course)}</span></p></div></details>`;
     });
   }
@@ -858,11 +1476,11 @@ function renderInner() {
   b += '<h2 id="s-body">正文</h2>';
   let ul = false;
   (p.body || []).forEach(line => {
-    if (line.startsWith('- ')) { if (!ul) { b += '<ul>'; ul = true; } b += `<li>${esc(line.slice(2))}</li>`; return; }
+    if (line.startsWith('- ')) { if (!ul) { b += '<ul>'; ul = true; } b += `<li>${inlineMath(line.slice(2))}</li>`; return; }
     if (ul) { b += '</ul>'; ul = false; }
-    b += line.startsWith('> ') ? `<div class="f">${esc(line.slice(2))}</div>`
-       : line.startsWith('## ') ? `<h3>${esc(line.slice(3))}</h3>`
-       : `<p>${esc(line)}</p>`;
+    b += line.startsWith('> ') ? tex(line.slice(2))
+       : line.startsWith('## ') ? `<h3>${inlineMath(line.slice(3))}</h3>`
+       : `<p>${inlineMath(line)}</p>`;
   });
   if (ul) b += '</ul>';
 
@@ -871,13 +1489,13 @@ function renderInner() {
   b += `<h2 id="s-quiz">自测<span class="n">${right}/${quiz.length}</span></h2>`;
   quiz.forEach((q, i) => {
     const picked = a[i], answered = picked !== undefined;
-    b += `<div class="q"><b>${i + 1}. ${esc(q.q)}</b>`;
+    b += `<div class="q"><b>${i + 1}. ${inlineMath(q.q)}</b>`;
     q.o.forEach((o, j) => {
       const cls = !answered ? '' : j === q.a ? 'ok' : picked === j ? 'no' : '';
       const mk = !answered ? '' : j === q.a ? ico('check', 'mk') : picked === j ? ico('cross', 'mk') : '';
-      b += `<button type="button" class="o ${cls}" onclick="ans('${p.id}',${i},${j})"><span class="k">${'ABCD'[j]}</span><span>${esc(o)}</span>${mk}</button>`;
+      b += `<button type="button" class="o ${cls}" onclick="ans('${p.id}',${i},${j})"><span class="k">${'ABCD'[j]}</span><span>${inlineMath(o)}</span>${mk}</button>`;
     });
-    if (answered) b += `<div class="exp"><b>${picked === q.a ? '正确。' : '正确答案：' + 'ABCD'[q.a] + '。'}</b>${esc(q.e)}</div>`;
+    if (answered) b += `<div class="exp"><b>${picked === q.a ? '正确。' : '正确答案：' + 'ABCD'[q.a] + '。'}</b>${inlineMath(q.e)}</div>`;
     b += '</div>';
   });
   b += `<button type="button" class="btn" onclick="redo('${p.id}')">重做本节自测</button>`;
@@ -892,6 +1510,7 @@ function renderInner() {
   placeMark();
   markTerms();
   if (cur) paintMarks(cur);
+  imFit();
 }
 function render() { renderInner(); notePaint(); }
 
@@ -1006,7 +1625,7 @@ function termKeys() {
   TERM_KEYS = { cid: c.id, map, re };
   return TERM_KEYS;
 }
-const TERM_SKIP = 'a,button,textarea,input,select,script,style,mark.hl,.term-mark,.bookmark,.term,.f,.struct';
+const TERM_SKIP = 'a,button,textarea,input,select,script,style,mark.hl,.term-mark,.bookmark,.term,.f,.struct,.im';
 function edgeOk(text, at, len) {
   const name = text.substr(at, len);
   if (!/^[A-Za-z0-9]/.test(name)) return true;
@@ -1093,8 +1712,9 @@ function termJump(key) {
   let el = null;
   document.querySelectorAll('#dlist .term').forEach(n => {
     if (el) return;
+    const keys = (n.getAttribute('data-keys') || '').split('|');
     const b = n.querySelector('.term-h b');
-    if (b && b.textContent.trim().toLowerCase() === want) el = n;
+    if (keys.some(k => k.trim().toLowerCase() === want) || (b && b.textContent.trim().toLowerCase() === want)) el = n;
   });
   if (!el) { toTop(); return; }
   el.scrollIntoView({ block: 'center' });
@@ -1153,7 +1773,7 @@ function textNodes(block) {
   const w = document.createTreeWalker(block, NodeFilter.SHOW_TEXT), out = [];
   let n, acc = 0;
   while ((n = w.nextNode())) {
-    if (n.parentNode && n.parentNode.closest && n.parentNode.closest('svg')) continue;
+    if (n.parentNode && n.parentNode.closest && (n.parentNode.closest('svg') || n.parentNode.closest('.im-tex'))) continue;
     out.push([n, acc, acc + n.length]); acc += n.length;
   }
   return out;
@@ -1178,12 +1798,21 @@ function offsetOf(block, node, off) {
 function selMarks(range) {
   const out = [];
   hlBlocks().forEach((block, b) => {
+    if (block.classList.contains('tex')) return; // 公式块不支持荧光笔（KaTeX 渲染后偏移量不可靠）
     if (!range.intersectsNode(block)) return;
     const text = blockText(block);
     let s = offsetOf(block, range.startContainer, range.startOffset);
     let e = offsetOf(block, range.endContainer, range.endOffset);
     if (s > e) { const x = s; s = e; e = x; }
     s = Math.max(0, Math.min(s, text.length)); e = Math.max(0, Math.min(e, text.length));
+    // 选区碰到行内公式：公式是原子，整段一起高亮（原文是隐藏的，局部高亮看不见）
+    block.querySelectorAll('.im').forEach(im => {
+      const raw = im.querySelector('.im-raw'), first = raw && raw.firstChild;
+      if (!first) return;
+      const a = offsetOf(block, first, 0), z = offsetOf(block, first, first.length);
+      const inside = im.contains(range.startContainer) || im.contains(range.endContainer);
+      if (inside || (s < z && e > a)) { s = Math.min(s, a); e = Math.max(e, z); }
+    });
     if (e - s < 1) return;
     const t = text.slice(s, e);
     if (!t.trim()) return;
@@ -1276,7 +1905,9 @@ function paintMarks(pid) {
   const blocks = hlBlocks(), texts = blocks.map(blockText);
   let changed = false;
   arr.forEach(m => {
-    if (blocks[m.b] && texts[m.b].slice(m.s, m.e) === m.t) { if (m.lost) { delete m.lost; changed = true; } return; }
+    const blk = blocks[m.b];
+    if (blk && blk.classList.contains('tex')) { if (!m.lost) { m.lost = true; changed = true; } return; } // 公式块不再支持高亮
+    if (blk && texts[m.b].slice(m.s, m.e) === m.t) { if (m.lost) { delete m.lost; changed = true; } return; }
     let best = null;
     texts.forEach((tx, bi) => {
       for (let from = 0; ;) {
@@ -1297,6 +1928,14 @@ function paintMarks(pid) {
     byBlock.get(m.b).push({ s: m.s, e: m.e, c: m.c, i });
   });
   byBlock.forEach((items, b) => {
+    // 行内公式是原子：把落在公式里的高亮扩到整个公式（原文隐藏，局部高亮看不见）
+    const nodes = textNodes(blocks[b]);
+    items.forEach(it => {
+      nodes.forEach(([n, a, z]) => {
+        const im = n.parentNode && n.parentNode.closest && n.parentNode.closest('.im');
+        if (im && z > it.s && a < it.e) { it.s = Math.min(it.s, a); it.e = Math.max(it.e, z); }
+      });
+    });
     items.sort((x, y) => y.s - x.s);
     let floor = Infinity;
     items.forEach(it => {
@@ -1635,6 +2274,9 @@ if (syncOn()) {
 }
 window.addEventListener('online', () => { if (syncOn()) syncRun(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && syncOn()) syncRun(); });
+// 行内公式宽度随窗口和字体变化，变化后重新判断是否需要单独成行
+window.addEventListener('resize', imFitSoon);
+if (document.fonts && document.fonts.ready && document.fonts.ready.then) document.fonts.ready.then(imFit);
 </script>
 </body>
 </html>
