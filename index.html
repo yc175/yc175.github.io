@@ -2173,18 +2173,58 @@ applyTheme(resolveTheme());
 setInterval(syncTheme, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncTheme(); });
 // ---------- 重点高亮工具条（选区 → 新建 / 改色 / 取消） ----------
-let hlMode = null, hlTimer = 0;
+let hlMode = null, hlTimer = 0, hlSafe = null;
+// 底部安全区（iPhone 的 Home 条），只量一次
+function hlInset() {
+  if (hlSafe === null) {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
+    document.body.appendChild(d);
+    hlSafe = parseFloat(getComputedStyle(d).height) || 0;
+    d.remove();
+  }
+  return hlSafe;
+}
+// 真正看得见的区域：visualViewport 已经排除了手机浏览器上下的工具栏
+function hlView() {
+  const vv = window.visualViewport, pad = 8;
+  const top = vv ? vv.offsetTop : 0, left = vv ? vv.offsetLeft : 0;
+  const w = vv ? vv.width : window.innerWidth, h = vv ? vv.height : window.innerHeight;
+  return { l: left + pad, t: top + pad, r: left + w - pad, b: top + h - pad - hlInset() };
+}
+function hlTouch() { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); }
 function hlAt(rect) {
   const el = $('hlt');
   el.classList.add('on');
-  const w = el.offsetWidth, h = el.offsetHeight, pad = 8;
-  let x = rect.left + rect.width / 2 - w / 2, y = rect.top - h - 10;
-  if (y < pad) y = rect.bottom + 10;
-  x = Math.max(pad, Math.min(x, window.innerWidth - w - pad));
-  y = Math.max(pad, Math.min(y, window.innerHeight - h - pad));
+  const w = el.offsetWidth, h = el.offsetHeight, v = hlView();
+  let x = rect.left + rect.width / 2 - w / 2, y;
+  if (hlTouch()) {
+    // 手机：贴住可见区底部，避开浏览器自带的选区菜单和工具栏；会盖住选区就改贴顶部
+    y = v.b - h;
+    if (rect.bottom > y - 4 && rect.top < y + h + 4) y = v.t;
+  } else {
+    const above = rect.top - h - 10, below = rect.bottom + 10;
+    y = above >= v.t ? above : (below + h <= v.b ? below : Math.max(v.t, Math.min(above, v.b - h)));
+  }
+  x = Math.max(v.l, Math.min(x, v.r - w));
+  y = Math.max(v.t, Math.min(y, v.b - h));
   el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
 }
 function hlHide() { const el = $('hlt'); if (el) el.classList.remove('on'); hlMode = null; }
+// 浏览器工具栏收起/展开、页面缩放时重新摆一次
+function hlReposition() {
+  const el = $('hlt');
+  if (!el || !el.classList.contains('on') || !hlMode) return;
+  let rect = null;
+  if (hlMode.type === 'new' && hlMode.range) { try { rect = hlMode.range.getBoundingClientRect(); } catch (e) { rect = null; } }
+  else if (hlMode.type === 'edit') { const m = document.querySelector('#main mark.hl[data-i="' + hlMode.i + '"]'); if (m) rect = m.getBoundingClientRect(); }
+  if (!rect || !rect.width || !rect.height) return hlHide();
+  hlAt(rect);
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', hlReposition);
+  window.visualViewport.addEventListener('scroll', hlReposition);
+}
 function hlSync() {
   const ae = document.activeElement;
   if (ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT')) return;
@@ -2196,7 +2236,7 @@ function hlSync() {
   if (!col || !col.contains(r.startContainer) || !col.contains(r.endContainer)) return hlHide();
   const list = selMarks(r);
   if (!list.length) return hlHide();
-  hlMode = { type: 'new', list };
+  hlMode = { type: 'new', list, range: r };
   $('hltx').hidden = true;
   hlAt(r.getBoundingClientRect());
 }
